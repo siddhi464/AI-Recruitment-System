@@ -9,7 +9,7 @@ from sqlalchemy import pool
 
 from alembic import context
 from app.models.base import Base
-from app.models import candidate
+from app.models import (candidate, resume, professional_profile, work_experience, education, project, certification, language, skill, skill_evidence)
 
 from sqlalchemy import engine_from_config
 from sqlalchemy import pool
