@@ -168,3 +168,54 @@ class ResumeProfile(BaseModel):
     certifications: list[Certification] = Field(default_factory=list)
     languages: list[Language] = Field(default_factory=list)
     resume_metadata: ResumeMetadata
+
+class ResumeUploadResponse(BaseModel):
+    id: int
+    candidate_id: int
+    original_filename: str
+    file_type: str
+    file_size: int
+    extraction_status: str
+
+    model_config = {
+        "from_attributes": True,
+    }
+
+class ResumeCandidateResponse(BaseModel):
+    id: int
+    full_name: str
+    email: str | None = None
+    phone: str | None = None
+    location: str | None = None
+    linkedin_url: str | None = None
+    github_url: str | None = None
+    portfolio_url: str | None = None
+
+    model_config = {
+        "from_attributes": True,
+    }
+
+
+class ResumeDetailResponse(BaseModel):
+    id: int
+    source_document_id: UUID
+    candidate_id: int
+    original_filename: str
+    file_type: str
+    file_size: int
+    upload_timestamp: datetime
+    extraction_timestamp: datetime | None = None
+    extraction_status: str
+
+    candidate: ResumeCandidateResponse
+    professional_profile: ProfessionalProfile | None = None
+    skills: Skills
+    work_experience: list[WorkExperience] = Field(default_factory=list)
+    education: list[Education] = Field(default_factory=list)
+    projects: list[Project] = Field(default_factory=list)
+    certifications: list[Certification] = Field(default_factory=list)
+    languages: list[Language] = Field(default_factory=list)
+
+    model_config = {
+        "from_attributes": True,
+    }
