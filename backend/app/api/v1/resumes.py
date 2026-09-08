@@ -1,5 +1,8 @@
 #Resume ROuter
+import traceback
+
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+
 from sqlalchemy.orm import Session
 
 from app.database import get_db
@@ -7,6 +10,8 @@ from app.models.candidate import Candidate
 from app.schemas.resume import (
     ResumeDetailResponse,
     ResumeUploadResponse,
+    ResumeBatchUploadResponse,
+    ResumeBatchItemResponse,
 )
 from app.services.resume_service import save_resume
 from app.services.resume_processing import process_resume
@@ -31,25 +36,19 @@ router = APIRouter(prefix="/resumes", tags=["Resumes"])
     status_code=201,
 )
 def upload_resume(
-    candidate_id: int,
     file: UploadFile = File(...),
     db: Session = Depends(get_db),
 ):
-    candidate = db.get(Candidate, candidate_id)
-
-    if candidate is None:
-        raise HTTPException(
-            status_code=404,
-            detail="Candidate not found",
-        )
-
     try:
         resume = save_resume(
             file=file,
-            candidate_id=candidate_id,
+            candidate_id=None,
             db=db,
         )
+
     except ValueError as exc:
+        # resume.extraction_status = ExtractionStatus.FAILED
+
         raise HTTPException(
             status_code=400,
             detail=str(exc),
@@ -57,6 +56,70 @@ def upload_resume(
 
     return resume
 
+@router.post(
+    "/upload-multiple",
+    response_model=ResumeBatchUploadResponse,
+    status_code=201,
+)
+def upload_multiple_resumes(
+    files: list[UploadFile] = File(...),
+    db: Session = Depends(get_db),
+):
+    results = []
+
+    for file in files:
+        filename = file.filename or "unknown"
+
+        try:
+            resume = save_resume(
+                file=file,
+                candidate_id=None,
+                db=db,
+            )
+
+            results.append(
+                ResumeBatchItemResponse(
+                    filename=filename,
+                    success=True,
+                    resume=ResumeUploadResponse.model_validate(resume),
+                    error=None,
+                )
+            )
+
+        except ValueError as exc:
+            results.append(
+                ResumeBatchItemResponse(
+                    filename=filename,
+                    success=False,
+                    resume=None,
+                    error=str(exc),
+                )
+            )
+
+        except Exception as exc:
+            traceback.print_exc()
+
+            results.append(
+                ResumeBatchItemResponse(
+                    filename=filename,
+                    success=False,
+                    resume=None,
+                    error=f"Resume upload failed: {exc}",
+                )
+            )
+
+    successful_files = sum(
+        1 for result in results if result.success
+    )
+
+    failed_files = len(results) - successful_files
+
+    return ResumeBatchUploadResponse(
+        total_files=len(files),
+        successful_files=successful_files,
+        failed_files=failed_files,
+        results=results,
+    )
 
 @router.post(
     "/{resume_id}/process",
@@ -82,11 +145,20 @@ def process_resume_endpoint(
             resume=resume,
             db=db,
         )
+    except ValueError as exc:
+        traceback.print_exc()
+
+        raise HTTPException(
+            status_code=422,
+            detail=str(exc),
+        ) from exc
     except Exception as exc:
+        traceback.print_exc()
+
         raise HTTPException(
             status_code=500,
             detail=f"Resume processing failed: {exc}",
-        ) 
+        ) from exc
 
     return resume
 
@@ -120,7 +192,11 @@ def get_resume_profile(
             status_code=404,
             detail="Resume not found",
         )
-
+    if resume.candidate_id is None:
+        raise HTTPException(
+        status_code=409,
+        detail="This resume has not been associated with a candidate yet.",
+    )
     candidate = db.get(Candidate, resume.candidate_id)
 
     if candidate is None:

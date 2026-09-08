@@ -1,16 +1,9 @@
 import json
-
-from google import genai
-from google.genai import types
-
 from app.schemas.resume import ResumeProfile
-from app.services.ai_config import GEMINI_API_KEY
-
-from datetime import datetime, timezone
+from app.services import ai_service
 from app.models.resume import Resume
 from app.schemas.resume import ResumeMetadata
 
-client = genai.Client(api_key=GEMINI_API_KEY)
 
 
 SYSTEM_INSTRUCTION = """
@@ -193,13 +186,10 @@ Resume:
 ---END RESUME---
 """
 
-    response = client.models.generate_content(
-        model="gemini-3.6-flash",
-        contents=prompt,
-        config=types.GenerateContentConfig(
-            system_instruction=SYSTEM_INSTRUCTION,
-            response_mime_type="application/json",
-        ),
+    response = ai_service.generate_content(
+      prompt=prompt,
+      system_instruction=SYSTEM_INSTRUCTION,
+      response_mime_type="application/json",
     )
 
     if not response.text:

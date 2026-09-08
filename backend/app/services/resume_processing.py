@@ -2,9 +2,11 @@ from datetime import datetime, timezone
 
 from sqlalchemy.orm import Session
 
-from app.models.candidate import Candidate
+#from app.models.candidate import Candidate
+from app.services.candidate_service import resolve_candidate
+ 
 from app.models.resume import ExtractionStatus, Resume
-from app.services.text_cleaner import clean_resume_text
+from app.services.text_cleaner import clean_text
 from app.services.text_extractor import extract_text
 from app.services.resume_ai_service import (
     build_resume_profile,
@@ -27,7 +29,7 @@ def process_resume(
             file_type=resume.file_type,
         )
 
-        cleaned_text = clean_resume_text(raw_text)
+        cleaned_text = clean_text(raw_text)
 
         if not cleaned_text.strip():
             raise ValueError(
@@ -45,13 +47,27 @@ def process_resume(
             extracted_data=extracted_data,
         )
 
-        candidate = db.get(Candidate, resume.candidate_id)
+        
 
-        if candidate is None:
+        email = profile.identity.email
+
+        if not email:
             raise ValueError(
-                "Candidate associated with this resume was not found."
+                "No email address could be extracted from the resume. "
+                "The candidate cannot be identified automatically."
             )
 
+        normalized_email = email.strip().lower()
+
+        candidate = resolve_candidate(
+            db=db,
+            full_name=profile.identity.full_name,
+            email=profile.identity.email,
+        )
+
+        resume.candidate_id = candidate.id
+
+        db.flush()
         persist_resume_profile(
             db=db,
             profile=profile,

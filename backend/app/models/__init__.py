@@ -8,3 +8,10 @@ from app.models.education import Education
 from app.models.project import Project
 from app.models.certification import Certification
 from app.models.language import Language
+from app.models.job import Job
+from app.models.job_skill import JobSkill
+from app.models.job_requirement import JobRequirement
+from app.models.job_education import JobEducation
+from app.models.job_document import JobDocument
+from app.models.job_application import JobApplication
+from app.models.embedding import Embedding

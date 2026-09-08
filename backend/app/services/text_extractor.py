@@ -35,7 +35,7 @@ def extract_text(file_path: str, file_type: str) -> str:
 
     if not path.exists():
         raise FileNotFoundError(
-            f"Resume file not found: {file_path}"
+            f"File not found: {file_path}"
         )
 
     if file_type == "pdf":

@@ -8,6 +8,11 @@ from sqlalchemy import Text
 from app.models.base import Base
 from uuid import UUID, uuid4
 
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from app.models.candidate import Candidate
+    from app.models.job_application import JobApplication
 
 class ExtractionStatus(str, Enum):
     UPLOADED = "uploaded"
@@ -30,7 +35,7 @@ class Resume(Base):
 
     candidate_id: Mapped[int] = mapped_column(
         ForeignKey("candidates.id"),
-        nullable=False,
+        nullable=True,
         index=True,
     )
 
@@ -83,4 +88,8 @@ class Resume(Base):
 
     candidate: Mapped["Candidate"] = relationship(
     back_populates="resumes",
+    )
+
+    job_applications: Mapped[list["JobApplication"]] = relationship(
+    back_populates="resume",
     )

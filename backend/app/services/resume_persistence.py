@@ -30,10 +30,25 @@ def persist_resume_profile(
     # ---------------------------------------------------------
 
     candidate.full_name = profile.identity.full_name
-    candidate.email = profile.identity.email
+    candidate.email = (
+        profile.identity.email.strip().lower()
+        if profile.identity.email
+        else None
+    )
     candidate.phone = profile.identity.phone
-    candidate.location = profile.identity.location
+    # candidate.location = profile.identity.location
+    print("Identity type:", type(profile.identity))
+    print("Identity fields:", profile.identity.model_fields)
+    print("Identity data:", profile.identity.model_dump())
 
+    print("========== IDENTITY DEBUG ==========")
+    print("Identity class:", type(profile.identity))
+    print("Identity module:", type(profile.identity).__module__)
+    print("Identity fields:", profile.identity.model_fields.keys())
+    print("Identity data:", profile.identity.model_dump())
+    print("====================================")
+
+    candidate.location = getattr(profile.identity, "location", None)
     candidate.linkedin_url = (
         str(profile.identity.linkedin_url)
         if profile.identity.linkedin_url

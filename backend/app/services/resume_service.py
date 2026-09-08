@@ -17,7 +17,7 @@ MAX_FILE_SIZE = 10 * 1024 * 1024  # 10 MB
 
 def save_resume(
     file: UploadFile,
-    candidate_id: int,
+    candidate_id: int | None,
     db: Session,
 ) -> Resume:
     if file.content_type not in ALLOWED_FILE_TYPES:
@@ -41,7 +41,7 @@ def save_resume(
         destination.write(file_data)
 
     resume = Resume(
-        candidate_id=candidate_id,
+        candidate_id=None,
         original_filename=file.filename,
         file_type=extension,
         file_size=len(file_data),

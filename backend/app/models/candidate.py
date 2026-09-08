@@ -15,6 +15,7 @@ if TYPE_CHECKING:
     from app.models.certification import Certification
     from app.models.language import Language
     from app.models.skill_evidence import SkillEvidence
+    from app.models.job_application import JobApplication
 
 class Candidate(Base):
     __tablename__ = "candidates"
@@ -26,6 +27,7 @@ class Candidate(Base):
     email: Mapped[str | None] = mapped_column(
         String(255),
         nullable=True,
+        unique=True,
     )
 
     phone: Mapped[str | None] = mapped_column(
@@ -97,4 +99,9 @@ class Candidate(Base):
     skill_evidence: Mapped[list["SkillEvidence"]] = relationship(
         back_populates="candidate",
         cascade="all, delete-orphan",
+    )
+
+    job_applications: Mapped[list["JobApplication"]] = relationship(
+    back_populates="candidate",
+    cascade="all, delete-orphan",
     )

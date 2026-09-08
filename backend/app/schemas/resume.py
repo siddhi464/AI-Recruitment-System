@@ -1,8 +1,10 @@
 from datetime import datetime
 from enum import Enum
 from uuid import UUID
+from pydantic import BaseModel, Field, HttpUrl, field_validator
 
-from pydantic import BaseModel, Field, HttpUrl
+
+
 
 
 class SkillEvidence(BaseModel):
@@ -144,10 +146,33 @@ class IdentityContact(BaseModel):
     full_name: str = Field(min_length=1, max_length=255)
     email: str | None = None
     phone: str | None = Field(default=None, max_length=50)
-    location: str | None = Field(default=None, max_length=150)
     linkedin_url: HttpUrl | None = None
     github_url: HttpUrl | None = None
     portfolio_url: HttpUrl | None = None
+
+    @field_validator(
+        "linkedin_url",
+        "github_url",
+        "portfolio_url",
+        mode="before",
+    )
+    @classmethod
+    def normalize_url(cls, value):
+        if value is None:
+            return None
+
+        if not isinstance(value, str):
+            return value
+
+        value = value.strip()
+
+        if not value:
+            return None
+
+        if not value.startswith(("http://", "https://")):
+            value = "https://" + value
+
+        return value
 
 
 class Skills(BaseModel):
@@ -171,7 +196,7 @@ class ResumeProfile(BaseModel):
 
 class ResumeUploadResponse(BaseModel):
     id: int
-    candidate_id: int
+    candidate_id: int | None = None
     original_filename: str
     file_type: str
     file_size: int
@@ -180,6 +205,19 @@ class ResumeUploadResponse(BaseModel):
     model_config = {
         "from_attributes": True,
     }
+
+class ResumeBatchItemResponse(BaseModel):
+    filename: str
+    success: bool
+    resume: ResumeUploadResponse | None = None
+    error: str | None = None
+
+
+class ResumeBatchUploadResponse(BaseModel):
+    total_files: int
+    successful_files: int
+    failed_files: int
+    results: list[ResumeBatchItemResponse]
 
 class ResumeCandidateResponse(BaseModel):
     id: int

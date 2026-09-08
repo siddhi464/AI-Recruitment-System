@@ -1,7 +1,7 @@
 import re
 
 
-def clean_resume_text(text: str) -> str:
+def clean_text(text: str) -> str:
     text = text.replace("\x00", " ")
 
     text = re.sub(r"[ \t]+", " ", text)

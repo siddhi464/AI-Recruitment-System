@@ -3,7 +3,10 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base
 from app.schemas.resume import CertificationStatus
+from typing import TYPE_CHECKING
 
+if TYPE_CHECKING:
+    from app.models.candidate import Candidate
 
 class Certification(Base):
     __tablename__ = "certifications"
