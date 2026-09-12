@@ -20,13 +20,17 @@ from app.schemas.job import (
     SalaryRange,
     JobDetailResponse,
     JobListItem,
-    JobStatus
+    JobStatus,
+    JobUpdate,
 )
 
 from app.services.job_ai_service import extract_job_data
 from app.services.ai_service import AIServiceError
 from app.services.job_document_service import save_job_document
-from app.services.job_persistence import persist_job
+from app.services.job_persistence import (
+    persist_job,
+    update_job,
+)
 from app.services.text_cleaner import clean_text
 from app.services.text_extractor import extract_text
 from app.models.job import Job
@@ -211,7 +215,49 @@ def get_job(
             if item.requirement_type == "benefit"
         ],
     )
+# ---------------------------------------------------------
+# Update Job
+# ---------------------------------------------------------
 
+@router.put(
+    "/{job_id}",
+    response_model=JobResponse,
+)
+def update_existing_job(
+    job_id: int,
+    job_data: JobUpdate,
+    db: Session = Depends(get_db),
+):
+    job = (
+        db.query(Job)
+        .filter(Job.id == job_id)
+        .first()
+    )
+
+    if job is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Job not found.",
+        )
+
+    try:
+        updated_job = update_job(
+            db=db,
+            job=job,
+            job_data=job_data,
+        )
+
+        response = build_job_response(
+            updated_job
+        )
+
+        db.commit()
+
+        return response
+
+    except Exception:
+        db.rollback()
+        raise
 # ---------------------------------------------------------
 # Manual Job Creation
 # ---------------------------------------------------------

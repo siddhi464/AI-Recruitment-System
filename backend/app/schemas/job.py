@@ -229,7 +229,19 @@ class JobCreate(BaseModel):
         default_factory=list
     )
 
+# ---------------------------------------------------------
+# Job Update
+# ---------------------------------------------------------
 
+class JobUpdate(JobCreate):
+    """
+    Editable job fields.
+
+    The job lifecycle status is intentionally not included here.
+    Status changes are handled through a separate workflow.
+    """
+
+    pass
 # ---------------------------------------------------------
 # Job Response
 # ---------------------------------------------------------

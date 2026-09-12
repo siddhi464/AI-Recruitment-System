@@ -318,3 +318,5 @@ def persist_resume_profile(
     db.refresh(candidate)
 
     return candidate
+
+

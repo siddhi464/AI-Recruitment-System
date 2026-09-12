@@ -8,6 +8,10 @@ from app.models.embedding import Embedding
 
 class EmbeddingRepository:
 
+    # =====================================================
+    # Content Hash
+    # =====================================================
+
     @staticmethod
     def generate_content_hash(
         content: str,
@@ -16,6 +20,10 @@ class EmbeddingRepository:
         return hashlib.sha256(
             content.encode("utf-8")
         ).hexdigest()
+
+    # =====================================================
+    # Get Existing Embedding by Content
+    # =====================================================
 
     @staticmethod
     def get_existing(
@@ -35,6 +43,10 @@ class EmbeddingRepository:
                 Embedding.content_hash == content_hash,
             )
         )
+
+    # =====================================================
+    # Get Current Embedding for Entity
+    # =====================================================
 
     @staticmethod
     def get_by_entity(
@@ -56,6 +68,10 @@ class EmbeddingRepository:
             )
         )
 
+    # =====================================================
+    # Create Embedding
+    # =====================================================
+
     @staticmethod
     def create(
         db: Session,
@@ -75,6 +91,30 @@ class EmbeddingRepository:
         )
 
         db.add(record)
+
+        db.flush()
+
+        return record
+
+    # =====================================================
+    # Update Existing Embedding
+    # =====================================================
+
+    @staticmethod
+    def update(
+        db: Session,
+        record: Embedding,
+        embedding: list[float],
+        content_hash: str,
+    ) -> Embedding:
+        """
+        Replace the stored vector and content hash for an
+        existing entity embedding.
+        """
+
+        record.embedding = embedding
+        record.content_hash = content_hash
+
         db.flush()
 
         return record
