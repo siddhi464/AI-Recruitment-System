@@ -1,22 +1,15 @@
-#Resume ROuter
 import traceback
 
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
-
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.models.candidate import Candidate
-from app.schemas.resume import (
-    ResumeDetailResponse,
-    ResumeUploadResponse,
-    ResumeBatchUploadResponse,
-    ResumeBatchItemResponse,
-)
-from app.services.resume_service import save_resume
-from app.services.resume_processing import process_resume
-from app.models.resume import ExtractionStatus, Resume
 
+from app.models.candidate import Candidate
+from app.models.job import Job
+from app.models.resume import ExtractionStatus, Resume
+from app.models.resume_batch import ResumeBatch, ResumeBatchStatus
+from app.services.tasks.resume_tasks import process_resume_task
 from app.models.professional_profile import ProfessionalProfile
 from app.models.work_experience import WorkExperience
 from app.models.education import Education
@@ -26,9 +19,26 @@ from app.models.language import Language
 from app.models.skill_evidence import SkillEvidence
 from app.models.skill import Skill
 
+from app.schemas.resume import (
+    ResumeDetailResponse,
+    ResumeUploadResponse,
+    ResumeBatchUploadResponse,
+    ResumeBatchItemResponse,
+)
 
-router = APIRouter(prefix="/resumes", tags=["Resumes"])
+from app.services.resume_service import save_resume
+from app.services.resume_processing import process_resume
 
+
+router = APIRouter(
+    prefix="/resumes",
+    tags=["Resumes"],
+)
+
+
+# ============================================================
+# SINGLE RESUME UPLOAD
+# ============================================================
 
 @router.post(
     "/upload",
@@ -46,9 +56,9 @@ def upload_resume(
             db=db,
         )
 
-    except ValueError as exc:
-        # resume.extraction_status = ExtractionStatus.FAILED
+        process_resume_task.delay(resume.id)
 
+    except ValueError as exc:
         raise HTTPException(
             status_code=400,
             detail=str(exc),
@@ -56,6 +66,10 @@ def upload_resume(
 
     return resume
 
+
+# ============================================================
+# MULTIPLE RESUME UPLOAD
+# ============================================================
 @router.post(
     "/upload-multiple",
     response_model=ResumeBatchUploadResponse,
@@ -63,9 +77,32 @@ def upload_resume(
 )
 def upload_multiple_resumes(
     files: list[UploadFile] = File(...),
+    job_id: int | None = Form(None),
     db: Session = Depends(get_db),
 ):
+    if job_id is not None:
+        job = db.get(Job, job_id)
+
+        if not job:
+            raise HTTPException(
+                status_code=404,
+                detail="Job not found",
+            )
+
+    batch = ResumeBatch(
+        job_id=job_id,
+        status=ResumeBatchStatus.UPLOADING,
+        total_files=len(files),
+        successful_uploads=0,
+        failed_uploads=0,
+    )
+
+    db.add(batch)
+    db.commit()
+    db.refresh(batch)
+
     results = []
+    successful_resumes = []
 
     for file in files:
         filename = file.filename or "unknown"
@@ -75,7 +112,10 @@ def upload_multiple_resumes(
                 file=file,
                 candidate_id=None,
                 db=db,
+                batch_id=batch.id,
             )
+
+            successful_resumes.append(resume)
 
             results.append(
                 ResumeBatchItemResponse(
@@ -97,6 +137,7 @@ def upload_multiple_resumes(
             )
 
         except Exception as exc:
+            db.rollback()
             traceback.print_exc()
 
             results.append(
@@ -108,18 +149,166 @@ def upload_multiple_resumes(
                 )
             )
 
-    successful_files = sum(
-        1 for result in results if result.success
-    )
+    successful_files = len(successful_resumes)
+    failed_files = len(files) - successful_files
 
-    failed_files = len(results) - successful_files
+    batch.successful_uploads = successful_files
+    batch.failed_uploads = failed_files
+
+    if successful_files == 0:
+        batch.status = ResumeBatchStatus.FAILED
+    else:
+        batch.status = ResumeBatchStatus.PROCESSING
+
+    db.commit()
+    db.refresh(batch)
+
+    for resume in successful_resumes:
+        try:
+            process_resume_task.delay(resume.id)
+
+        except Exception as exc:
+            traceback.print_exc()
+
+            resume.extraction_status = ExtractionStatus.FAILED
+
+            for result in results:
+                if (
+                    result.success
+                    and result.resume
+                    and result.resume.id == resume.id
+                ):
+                    result.success = False
+                    result.error = (
+                        f"Resume uploaded but could not be queued "
+                        f"for processing: {exc}"
+                    )
+                    break
+
+            db.commit()
 
     return ResumeBatchUploadResponse(
+        batch_id=batch.id,
         total_files=len(files),
         successful_files=successful_files,
         failed_files=failed_files,
         results=results,
     )
+
+# ============================================================
+# GET BATCH STATUS
+# ============================================================
+
+@router.get("/batches/{batch_id}")
+def get_resume_batch(
+    batch_id: int,
+    db: Session = Depends(get_db),
+):
+    batch = (
+        db.query(ResumeBatch)
+        .filter(ResumeBatch.id == batch_id)
+        .first()
+    )
+
+    if not batch:
+        raise HTTPException(
+            status_code=404,
+            detail="Resume batch not found.",
+        )
+
+    resumes = (
+        db.query(Resume)
+        .filter(Resume.batch_id == batch_id)
+        .all()
+    )
+
+    # --------------------------------------------------------
+    # Calculate actual processing state from individual resumes
+    #
+    # This is safer than relying only on batch.status because
+    # multiple Celery workers may finish at different times.
+    # --------------------------------------------------------
+
+    completed_count = sum(
+        1
+        for resume in resumes
+        if resume.extraction_status == ExtractionStatus.COMPLETED
+    )
+
+    failed_processing_count = sum(
+        1
+        for resume in resumes
+        if resume.extraction_status == ExtractionStatus.FAILED
+    )
+
+    processing_count = sum(
+        1
+        for resume in resumes
+        if resume.extraction_status == ExtractionStatus.PROCESSING
+    )
+
+    uploaded_count = sum(
+        1
+        for resume in resumes
+        if resume.extraction_status == ExtractionStatus.UPLOADED
+    )
+
+    # --------------------------------------------------------
+    # Determine current batch status
+    # --------------------------------------------------------
+
+    if not resumes:
+        current_status = ResumeBatchStatus.FAILED
+
+    elif (
+        completed_count + failed_processing_count
+        == len(resumes)
+    ):
+        if failed_processing_count == 0:
+            current_status = ResumeBatchStatus.COMPLETED
+
+        elif completed_count == 0:
+            current_status = ResumeBatchStatus.FAILED
+
+        else:
+            current_status = ResumeBatchStatus.PARTIALLY_COMPLETED
+
+    elif processing_count > 0 or uploaded_count > 0:
+        current_status = ResumeBatchStatus.PROCESSING
+
+    else:
+        current_status = batch.status
+
+    return {
+        "batch_id": batch.id,
+        "status": current_status,
+        "total_files": batch.total_files,
+
+        # Upload statistics
+        "successful_uploads": batch.successful_uploads,
+        "failed_uploads": batch.failed_uploads,
+
+        # Processing statistics
+        "completed": completed_count,
+        "processing": processing_count,
+        "uploaded": uploaded_count,
+        "failed_processing": failed_processing_count,
+
+        "resumes": [
+            {
+                "id": resume.id,
+                "original_filename": resume.original_filename,
+                "extraction_status": resume.extraction_status,
+                "candidate_id": resume.candidate_id,
+            }
+            for resume in resumes
+        ],
+    }
+
+
+# ============================================================
+# MANUAL SINGLE RESUME PROCESSING
+# ============================================================
 
 @router.post(
     "/{resume_id}/process",
@@ -139,12 +328,13 @@ def process_resume_endpoint(
 
     if resume.extraction_status == ExtractionStatus.COMPLETED:
         return resume
-    
+
     try:
         process_resume(
             resume=resume,
             db=db,
         )
+
     except ValueError as exc:
         traceback.print_exc()
 
@@ -152,6 +342,7 @@ def process_resume_endpoint(
             status_code=422,
             detail=str(exc),
         ) from exc
+
     except Exception as exc:
         traceback.print_exc()
 
@@ -162,6 +353,11 @@ def process_resume_endpoint(
 
     return resume
 
+
+# ============================================================
+# GET SINGLE RESUME
+# ============================================================
+
 @router.get(
     "/{resume_id}",
     response_model=ResumeUploadResponse,
@@ -169,7 +365,7 @@ def process_resume_endpoint(
 def get_resume(
     resume_id: int,
     db: Session = Depends(get_db),
-    ):
+):
     resume = db.get(Resume, resume_id)
 
     if resume is None:
@@ -179,6 +375,11 @@ def get_resume(
         )
 
     return resume
+
+
+# ============================================================
+# GET PROCESSED RESUME PROFILE
+# ============================================================
 
 @router.get("/{resume_id}/profile")
 def get_resume_profile(
@@ -192,11 +393,13 @@ def get_resume_profile(
             status_code=404,
             detail="Resume not found",
         )
+
     if resume.candidate_id is None:
         raise HTTPException(
-        status_code=409,
-        detail="This resume has not been associated with a candidate yet.",
-    )
+            status_code=409,
+            detail="This resume has not been associated with a candidate yet.",
+        )
+
     candidate = db.get(Candidate, resume.candidate_id)
 
     if candidate is None:
@@ -252,12 +455,18 @@ def get_resume_profile(
         },
         "professional_profile": (
             {
-                "professional_summary": candidate.professional_profile.professional_summary,
-                "current_job_title": candidate.professional_profile.current_job_title,
+                "professional_summary": (
+                    candidate.professional_profile.professional_summary
+                ),
+                "current_job_title": (
+                    candidate.professional_profile.current_job_title
+                ),
                 "seniority_level": str(
                     candidate.professional_profile.seniority_level
                 ),
-                "total_experience_years": candidate.professional_profile.total_experience_years,
+                "total_experience_years": (
+                    candidate.professional_profile.total_experience_years
+                ),
                 "primary_roles": candidate.professional_profile.primary_roles,
                 "industries": candidate.professional_profile.industries,
                 "domains": candidate.professional_profile.domains,

@@ -61,6 +61,38 @@ def get_resume_profile(resume_id):
 
     return response.json()
 
+def upload_multiple_resumes(files, job_id=None):
+    url = f"{API_BASE_URL}/api/v1/resumes/upload-multiple"
+
+    multipart_files = []
+
+    for file in files:
+        multipart_files.append(
+            (
+                "files",
+                (
+                    file.name,
+                    file.getvalue(),
+                    file.type,
+                ),
+            )
+        )
+
+    data = {}
+
+    if job_id is not None:
+        data["job_id"] = str(job_id)
+
+    response = requests.post(
+        url,
+        files=multipart_files,
+        data=data,
+        timeout=120,
+    )
+
+    response.raise_for_status()
+
+    return response.json()
 
 # =========================================================
 # Job APIs
@@ -157,6 +189,23 @@ def create_job(job_data):
         url,
         json=job_data,
         timeout=60,
+    )
+
+    response.raise_for_status()
+
+    return response.json()
+
+
+# =========================================================
+# Matching APIs
+# =========================================================
+
+def get_job_matches(job_id):
+    url = f"{API_BASE_URL}/api/v1/jobs/{job_id}/matches"
+
+    response = requests.get(
+        url,
+        timeout=120,
     )
 
     response.raise_for_status()

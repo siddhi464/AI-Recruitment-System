@@ -175,6 +175,8 @@ class JobCreate(BaseModel):
         max_length=255,
     )
 
+    status: JobStatus = JobStatus.ACTIVE
+
     department: str | None = Field(
         default=None,
         max_length=150,

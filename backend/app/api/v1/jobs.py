@@ -230,6 +230,7 @@ def create_job(
         job = persist_job(
             db=db,
             job_data=job_data,
+            status=job_data.status,
         )
 
         response = build_job_response(job)
@@ -382,7 +383,7 @@ def confirm_extracted_job(
             job_data=confirmation.job,
             raw_text=cleaned_text,
             source_document_id=document.id,
-            status="draft",
+            status = confirmation.job.status,
         )
 
         response = build_job_response(job)

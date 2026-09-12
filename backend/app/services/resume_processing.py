@@ -2,9 +2,13 @@ from datetime import datetime, timezone
 
 from sqlalchemy.orm import Session
 
-#from app.models.candidate import Candidate
+from app.services.ai_service import AIServiceError
 from app.services.candidate_service import resolve_candidate
- 
+from app.models.job_application import (
+    JobApplication,
+    JobApplicationStatus,
+)
+from app.services.embedding_generation_service import EmbeddingGenerationService
 from app.models.resume import ExtractionStatus, Resume
 from app.services.text_cleaner import clean_text
 from app.services.text_extractor import extract_text
@@ -47,8 +51,6 @@ def process_resume(
             extracted_data=extracted_data,
         )
 
-        
-
         email = profile.identity.email
 
         if not email:
@@ -57,20 +59,49 @@ def process_resume(
                 "The candidate cannot be identified automatically."
             )
 
-        normalized_email = email.strip().lower()
-
         candidate = resolve_candidate(
             db=db,
             full_name=profile.identity.full_name,
-            email=profile.identity.email,
+            email=email,
         )
 
         resume.candidate_id = candidate.id
 
         db.flush()
+
+        # If this resume belongs to a job-specific batch,
+        # create the corresponding job application.
+        if resume.batch_id is not None:
+            batch = resume.batch
+
+            if batch is not None and batch.job_id is not None:
+                existing_application = db.query(JobApplication).filter(
+                    JobApplication.job_id == batch.job_id,
+                    JobApplication.candidate_id == candidate.id,
+                ).first()
+
+                if existing_application is None:
+                    application = JobApplication(
+                        job_id=batch.job_id,
+                        candidate_id=candidate.id,
+                        resume_id=resume.id,
+                        status=JobApplicationStatus.APPLIED,
+                    )
+
+                    db.add(application)
+
         persist_resume_profile(
             db=db,
             profile=profile,
+            candidate=candidate,
+        )
+
+        # Generate the candidate embedding only after the complete
+        # structured candidate profile has been persisted.
+        embedding_service = EmbeddingGenerationService()
+
+        embedding_service.generate_candidate_embedding(
+            db=db,
             candidate=candidate,
         )
 
@@ -82,7 +113,32 @@ def process_resume(
 
         return resume
 
+    except AIServiceError:
+        # -----------------------------------------------------
+        # Temporary AI/provider failure
+        #
+        # Do NOT mark the resume as FAILED.
+        # Celery will decide whether to retry.
+        # -----------------------------------------------------
+
+        resume.extraction_status = ExtractionStatus.PROCESSING
+
+        db.commit()
+        db.refresh(resume)
+
+        raise
+
     except Exception:
+        # -----------------------------------------------------
+        # Permanent processing failure
+        #
+        # Examples:
+        # - No extractable text
+        # - Missing email
+        # - Invalid AI response
+        # - Database/persistence validation error
+        # -----------------------------------------------------
+
         resume.extraction_status = ExtractionStatus.FAILED
 
         db.commit()

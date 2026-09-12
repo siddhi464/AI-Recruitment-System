@@ -5,6 +5,7 @@ from app.models.job_education import JobEducation
 from app.models.job_requirement import JobRequirement
 from app.models.job_skill import JobSkill
 from app.schemas.job import JobCreate
+from app.services.embedding_generation_service import EmbeddingGenerationService
 
 
 def persist_job(
@@ -130,5 +131,14 @@ def persist_job(
 
     db.flush()
     db.refresh(job)
+
+    # Generate the semantic embedding only after the complete
+    # structured job data has been persisted in the current transaction.
+    embedding_service = EmbeddingGenerationService()
+
+    embedding_service.generate_job_embedding(
+        db=db,
+        job=job,
+    )
 
     return job

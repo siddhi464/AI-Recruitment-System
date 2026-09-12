@@ -9,6 +9,7 @@ if TYPE_CHECKING:
     from app.models.job_requirement import JobRequirement
     from app.models.job_education import JobEducation
     from app.models.job_application import JobApplication
+    from app.models.resume_batch import ResumeBatch
 
 from app.models.base import Base
 
@@ -126,4 +127,8 @@ class Job(Base):
     applications: Mapped[list["JobApplication"]] = relationship(
     back_populates="job",
     cascade="all, delete-orphan",
+    )
+
+    resume_batches: Mapped[list["ResumeBatch"]] = relationship(
+        back_populates="job",
     )

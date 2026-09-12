@@ -4,7 +4,6 @@ from enum import Enum
 from sqlalchemy import DateTime, Enum as SQLEnum, ForeignKey, Integer, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy import Text
-
 from app.models.base import Base
 from uuid import UUID, uuid4
 
@@ -13,6 +12,7 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from app.models.candidate import Candidate
     from app.models.job_application import JobApplication
+    from app.models.resume_batch import ResumeBatch
 
 class ExtractionStatus(str, Enum):
     UPLOADED = "uploaded"
@@ -35,6 +35,12 @@ class Resume(Base):
 
     candidate_id: Mapped[int] = mapped_column(
         ForeignKey("candidates.id"),
+        nullable=True,
+        index=True,
+    )
+
+    batch_id: Mapped[int | None] = mapped_column(
+        ForeignKey("resume_batches.id"),
         nullable=True,
         index=True,
     )
@@ -88,6 +94,10 @@ class Resume(Base):
 
     candidate: Mapped["Candidate"] = relationship(
     back_populates="resumes",
+    )
+
+    batch: Mapped["ResumeBatch | None"] = relationship(
+        back_populates="resumes",
     )
 
     job_applications: Mapped[list["JobApplication"]] = relationship(

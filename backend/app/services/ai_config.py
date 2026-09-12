@@ -59,6 +59,17 @@ GEMINI_MODELS = [
 # Retry Configuration
 # ---------------------------------------------------------
 
+# Number of attempts for genuinely retryable transient errors.
 AI_MAX_ATTEMPTS_PER_MODEL = 2
 
+# Initial retry delay in seconds.
 AI_RETRY_DELAY_SECONDS = 2
+
+# Maximum delay between retries.
+AI_MAX_RETRY_DELAY_SECONDS = 30
+
+# Small random jitter prevents multiple workers from
+# retrying at exactly the same time.
+AI_RETRY_JITTER_SECONDS = 1
+
+AI_MAX_CONCURRENT_TASKS = 1

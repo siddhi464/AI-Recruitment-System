@@ -214,11 +214,12 @@ class ResumeBatchItemResponse(BaseModel):
 
 
 class ResumeBatchUploadResponse(BaseModel):
+    batch_id: int
     total_files: int
     successful_files: int
     failed_files: int
     results: list[ResumeBatchItemResponse]
-
+    
 class ResumeCandidateResponse(BaseModel):
     id: int
     full_name: str
