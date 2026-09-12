@@ -5,6 +5,7 @@ from services.api import (
     extract_job_description,
     confirm_job,
     create_job,
+    update_job,
 )
 from components.layout import (
     render_page_header,
@@ -1309,12 +1310,268 @@ def _render_manual_flow():
 
 
 # =========================================================
+# Edit Existing Draft
+# =========================================================
+
+def _render_edit_flow(editing_job):
+
+    render_section_header(
+        title="Edit Draft",
+        description=(
+            "Update the existing draft before saving it "
+            "or publishing the position."
+        ),
+    )
+
+    basic_information = _render_basic_information(
+        editing_job,
+        key_prefix="edit_job",
+    )
+
+    experience = _render_experience(
+        editing_job,
+        key_prefix="edit_job",
+    )
+
+    salary = _render_salary(
+        editing_job,
+        key_prefix="edit_job",
+    )
+
+    skills = _render_skills(
+        editing_job,
+        key_prefix="edit_job",
+        allow_add=True,
+    )
+
+    education = _render_education(
+        editing_job,
+        key_prefix="edit_job",
+        allow_add=True,
+    )
+
+    responsibilities = _render_responsibilities(
+        editing_job,
+        key_prefix="edit_job",
+        allow_add=True,
+    )
+
+    qualifications = _render_qualifications(
+        editing_job,
+        key_prefix="edit_job",
+        allow_add=True,
+    )
+
+    benefits = _render_benefits(
+        editing_job,
+        key_prefix="edit_job",
+        allow_add=True,
+    )
+
+    st.divider()
+
+    st.caption(
+        "Review the updated information before saving."
+    )
+
+    button_col1, button_col2, button_col3 = st.columns(
+        [1, 1, 1]
+    )
+
+    with button_col1:
+
+        save_draft = st.button(
+            "Save Changes",
+            key="edit_save_draft_button",
+            use_container_width=True,
+        )
+
+    with button_col2:
+
+        publish_job = st.button(
+            "Publish Job",
+            type="primary",
+            key="edit_publish_job_button",
+            use_container_width=True,
+        )
+
+    with button_col3:
+
+        cancel_edit = st.button(
+            "Cancel",
+            key="edit_cancel_button",
+            use_container_width=True,
+        )
+
+    if cancel_edit:
+
+        st.session_state.pop(
+            "editing_job",
+            None,
+        )
+
+        st.session_state.pop(
+            "selected_job",
+            None,
+        )
+
+        for key in [
+            "edit_job_skills",
+            "edit_job_education",
+            "edit_job_responsibilities",
+            "edit_job_qualifications",
+            "edit_job_benefits",
+        ]:
+            st.session_state.pop(
+                key,
+                None,
+            )
+
+        st.session_state[
+            "active_page"
+        ] = "Jobs"
+
+        st.rerun()
+
+    selected_action = None
+
+    if save_draft:
+        selected_action = "draft"
+
+    elif publish_job:
+        selected_action = "active"
+
+    if selected_action is None:
+        return
+
+    if not basic_information["title"].strip():
+
+        st.warning(
+            "Please provide a job title before saving the job."
+        )
+
+        return
+
+    payload = _build_job_payload(
+        basic_information,
+        experience,
+        salary,
+        skills,
+        education,
+        responsibilities,
+        qualifications,
+        benefits,
+        work_authorization=editing_job.get(
+            "work_authorization"
+        ),
+        status=selected_action,
+    )
+
+    try:
+
+        with st.spinner(
+            "Saving changes..."
+            if selected_action == "draft"
+            else "Publishing job..."
+        ):
+
+            saved_job = update_job(
+                editing_job["id"],
+                payload,
+            )
+
+        st.session_state[
+            "confirmed_job"
+        ] = saved_job
+
+        st.session_state.pop(
+            "editing_job",
+            None,
+        )
+
+        for key in [
+            "edit_job_skills",
+            "edit_job_education",
+            "edit_job_responsibilities",
+            "edit_job_qualifications",
+            "edit_job_benefits",
+        ]:
+            st.session_state.pop(
+                key,
+                None,
+            )
+
+        if selected_action == "draft":
+
+            st.success(
+                "Draft updated successfully."
+            )
+
+            st.info(
+                "Your changes have been saved and the "
+                "job remains a draft."
+            )
+
+        else:
+
+            st.success(
+                "Job published successfully."
+            )
+
+            st.info(
+                "The job is now active in your Jobs workspace."
+            )
+
+    except requests.RequestException:
+
+        st.error(
+            "Unable to connect to the recruitment system "
+            "while updating the job."
+        )
+
+    except Exception as error:
+
+        st.error(
+            f"Unable to update job: {error}"
+        )
+
+
+# =========================================================
 # Main Screen
 # =========================================================
 
 def render_post_job():
 
     load_css()
+
+    editing_job = st.session_state.get(
+        "editing_job"
+    )
+
+    # =====================================================
+    # Edit Mode
+    # =====================================================
+
+    if editing_job:
+
+        render_page_header(
+            title="Edit Draft",
+            description=(
+                "Update the existing draft and save your "
+                "changes or publish the position."
+            ),
+            eyebrow="Job Management",
+        )
+
+        _render_edit_flow(
+            editing_job
+        )
+
+        return
+
+    # =====================================================
+    # Normal Create Mode
+    # =====================================================
 
     render_page_header(
         title="Post a Job",

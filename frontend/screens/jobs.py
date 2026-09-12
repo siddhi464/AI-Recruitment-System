@@ -96,30 +96,61 @@ def _render_job_card(job):
         # Header
         # -------------------------------------------------
 
-        header_column, action_column = st.columns([5, 1])
+        header_column, action_column = st.columns([4, 2])
 
         with header_column:
             st.subheader(title)
             st.caption(department)
 
         with action_column:
-            if st.button(
-                "View",
-                key=f"view_job_{job_id}",
-                use_container_width=True,
-            ):
-                try:
-                    with st.spinner("Loading job details..."):
-                        job_details = get_job(job_id)
 
-                    st.session_state["selected_job"] = job_details
-                    st.rerun()
+            action_col1, action_col2 = st.columns(2)
 
-                except Exception as error:
-                    st.error(
-                        "Unable to load job details: "
-                        f"{error}"
-                    )
+            with action_col1:
+
+                if st.button(
+                    "View",
+                    key=f"view_job_{job_id}",
+                    use_container_width=True,
+                ):
+                    try:
+                        with st.spinner("Loading job details..."):
+                            job_details = get_job(job_id)
+
+                        st.session_state["selected_job"] = job_details
+                        st.rerun()
+
+                    except Exception as error:
+                        st.error(
+                            "Unable to load job details: "
+                            f"{error}"
+                        )
+
+            with action_col2:
+
+                if job.get("status") == "draft":
+
+                    if st.button(
+                        "Edit Draft",
+                        key=f"edit_draft_{job_id}",
+                        use_container_width=True,
+                    ):
+                        try:
+                            with st.spinner("Loading draft..."):
+                                job_details = get_job(job_id)
+
+                            st.session_state["editing_job"] = job_details
+                            st.session_state["active_page"] = "Post a Job"
+
+                            st.rerun()
+
+                        except Exception as error:
+                            st.error(
+                                "Unable to load draft: "
+                                f"{error}"
+                            )
+
+        
 
         # -------------------------------------------------
         # Job Information

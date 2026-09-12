@@ -195,6 +195,15 @@ def create_job(job_data):
 
     return response.json()
 
+def update_job(job_id, job_data):
+    url = f"{API_BASE_URL}/api/v1/jobs/{job_id}"
+    response = requests.put(
+        url,
+        json=job_data,
+        timeout=60,
+    )
+    response.raise_for_status()
+    return response.json()
 
 # =========================================================
 # Matching APIs
