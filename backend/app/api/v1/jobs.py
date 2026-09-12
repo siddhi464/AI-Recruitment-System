@@ -1,5 +1,6 @@
 from fastapi import (
     APIRouter,
+    Body,
     Depends,
     File,
     HTTPException,
@@ -7,7 +8,7 @@ from fastapi import (
     status,
 )
 from sqlalchemy.orm import Session
-
+from datetime import datetime
 from app.database import get_db
 from app.models.job_document import JobDocument
 from app.schemas.job import (
@@ -240,6 +241,28 @@ def update_existing_job(
             detail="Job not found.",
         )
 
+    current_status = job.status
+    requested_status = job_data.status.value
+
+    # Prevent invalid lifecycle transitions.
+    if current_status == "draft" and requested_status == "closed":
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="A draft job must be published before it can be closed.",
+        )
+
+    if current_status == "closed" and requested_status != "closed":
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="A closed job cannot be reopened or changed manually.",
+        )
+
+    if current_status == "archived" and requested_status != "archived":
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="An archived job cannot be modified.",
+        )
+
     try:
         updated_job = update_job(
             db=db,
@@ -247,13 +270,75 @@ def update_existing_job(
             job_data=job_data,
         )
 
-        response = build_job_response(
-            updated_job
-        )
+        # Record when the job was closed.
+        if (
+            current_status != "closed"
+            and requested_status == "closed"
+        ):
+            updated_job.closed_at = datetime.utcnow()
+
+        response = build_job_response(updated_job)
 
         db.commit()
 
         return response
+
+    except Exception:
+        db.rollback()
+        raise
+    
+
+@router.patch(
+    "/{job_id}/status",
+    response_model=JobResponse,
+)
+def update_job_status(
+    job_id: int,
+    job_status: JobStatus = Body(...),
+    db: Session = Depends(get_db),
+):
+    job = (
+        db.query(Job)
+        .filter(Job.id == job_id)
+        .first()
+    )
+
+    if job is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Job not found.",
+        )
+
+    current_status = job.status
+    requested_status = job_status.value
+
+    # Only an active job can be closed manually.
+    if (
+        requested_status == "closed"
+        and current_status != "active"
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Only active jobs can be closed.",
+        )
+
+    # Closed and archived jobs cannot be changed manually.
+    if current_status in {"closed", "archived"}:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Closed or archived jobs cannot be changed manually.",
+        )
+
+    try:
+        job.status = requested_status
+
+        if requested_status == "closed":
+            job.closed_at = datetime.utcnow()
+
+        db.commit()
+        db.refresh(job)
+
+        return build_job_response(job)
 
     except Exception:
         db.rollback()

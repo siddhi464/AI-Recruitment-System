@@ -92,10 +92,12 @@ def render_dashboard():
         if job.get("status") == "draft"
     ]
 
-    total_openings = sum(
-        job.get("number_of_openings") or 0
-        for job in jobs
-    )
+    # open_positions = sum(
+    #     job.get("number_of_openings") or 0
+    #     for job in jobs
+    #     if job.get("status") == "active"
+    # )
+
 
     # =====================================================
     # Page Header
@@ -126,7 +128,7 @@ def render_dashboard():
     # Metrics
     # =====================================================
 
-    metric_columns = st.columns(4)
+    metric_columns = st.columns(3)
 
     with metric_columns[0]:
         st.metric(
@@ -142,14 +144,14 @@ def render_dashboard():
             help="Jobs currently marked as active.",
         )
 
-    with metric_columns[2]:
-        st.metric(
-            label="Openings",
-            value=total_openings,
-            help="Total openings across all jobs.",
-        )
+    # with metric_columns[2]:
+    #     st.metric(
+    #         label="Openings",
+    #         value=total_openings,
+    #         help="Total openings across all jobs.",
+    #     )
 
-    with metric_columns[3]:
+    with metric_columns[2]:
         st.metric(
             label="Draft Jobs",
             value=len(draft_jobs),
@@ -204,12 +206,12 @@ def render_dashboard():
                     job.get("status")
                 )
 
-                openings = job.get("number_of_openings")
-                openings_display = (
-                    str(openings)
-                    if openings is not None
-                    else "Not specified"
-                )
+                # openings = job.get("number_of_openings")
+                # openings_display = (
+                #     str(openings)
+                #     if openings is not None
+                #     else "Not specified"
+                # )
 
                 with st.container(
                     border=True,
@@ -225,7 +227,7 @@ def render_dashboard():
                         st.caption("STATUS")
                         st.write(status)
 
-                    detail_columns = st.columns(4)
+                    detail_columns = st.columns(3)
 
                     with detail_columns[0]:
                         st.caption("LOCATION")
@@ -239,9 +241,9 @@ def render_dashboard():
                         st.caption("EXPERIENCE")
                         st.write(experience)
 
-                    with detail_columns[3]:
-                        st.caption("OPENINGS")
-                        st.write(openings_display)
+                    # with detail_columns[3]:
+                    #     st.caption("OPENINGS")
+                    #     st.write(openings_display)
 
         else:
             with st.container(border=True):
@@ -338,13 +340,13 @@ def render_dashboard():
                 "candidate profiles."
             )
 
-            st.button(
-                "Coming Next",
-                key="dashboard_action_resume",
-                use_container_width=True,
-                disabled=True,
-            )
-
+            if st.button(
+                    "Resume Screening",
+                    key="dashboard_action_resume_screening",
+                    use_container_width=True,
+                ):
+                    st.session_state["active_page"] = "AI Screening"
+                    st.rerun()
     # =====================================================
     # Responsible AI Notice
     # =====================================================

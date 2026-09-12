@@ -109,6 +109,11 @@ class Job(Base):
         onupdate=datetime.utcnow,
     )
 
+    closed_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
+    )
+
     skills: Mapped[list["JobSkill"]] = relationship(
         back_populates="job",
         cascade="all, delete-orphan",

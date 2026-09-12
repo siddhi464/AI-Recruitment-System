@@ -205,6 +205,18 @@ def update_job(job_id, job_data):
     response.raise_for_status()
     return response.json()
 
+def update_job_status(job_id, job_status):
+    url = f"{API_BASE_URL}/api/v1/jobs/{job_id}/status"
+
+    response = requests.patch(
+        url,
+        json=job_status,
+        timeout=30,
+    )
+
+    response.raise_for_status()
+
+    return response.json()
 # =========================================================
 # Matching APIs
 # =========================================================

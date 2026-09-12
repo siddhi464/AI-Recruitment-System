@@ -1,7 +1,7 @@
 import streamlit as st
 
 from components.layout import render_page_header, render_section_header
-from services.api import get_job, get_jobs
+from services.api import get_job, get_jobs, update_job_status
 from pathlib import Path
 
 
@@ -150,6 +150,65 @@ def _render_job_card(job):
                                 f"{error}"
                             )
 
+                elif job.get("status") == "active":
+
+                    if st.button(
+                        "Close Job",
+                        key=f"close_job_{job_id}",
+                        use_container_width=True,
+                    ):
+                        st.session_state[
+                            f"confirm_close_{job_id}"
+                        ] = True
+
+                if st.session_state.get(
+                    f"confirm_close_{job_id}",
+                    False,
+                ):
+                    st.warning(
+                        "Are you sure you want to close this job? "
+                        "This action cannot be undone."
+                    )
+
+                    confirm_col1, confirm_col2 = st.columns(2)
+
+                    with confirm_col1:
+                        if st.button(
+                            "Yes, Close Job",
+                            key=f"confirm_close_yes_{job_id}",
+                            use_container_width=True,
+                        ):
+                            try:
+                                with st.spinner("Closing job..."):
+                                    update_job_status(
+                                        job_id,
+                                        "closed",
+                                    )
+
+                                st.session_state.pop(
+                                    f"confirm_close_{job_id}",
+                                    None,
+                                )
+
+                                st.success("Job closed successfully.")
+                                st.rerun()
+
+                            except Exception as error:
+                                st.error(
+                                    f"Unable to close job: {error}"
+                                )
+
+                    with confirm_col2:
+                        if st.button(
+                            "Cancel",
+                            key=f"confirm_close_no_{job_id}",
+                            use_container_width=True,
+                        ):
+                            st.session_state.pop(
+                                f"confirm_close_{job_id}",
+                                None,
+                            )
+                            st.rerun()
         
 
         # -------------------------------------------------
@@ -482,7 +541,11 @@ def render_jobs():
         if job.get("status") == "draft"
     )
 
-    summary_columns = st.columns(3)
+    closed_count = sum(
+        1 for job in jobs
+        if job.get("status") == "closed"
+    )
+    summary_columns = st.columns(4)
 
     with summary_columns[0]:
         st.metric("Total Jobs", len(jobs))
@@ -492,6 +555,9 @@ def render_jobs():
 
     with summary_columns[2]:
         st.metric("Drafts", draft_count)
+
+    with summary_columns[3]:
+        st.metric("Closed", closed_count)
 
     st.write("")
 
