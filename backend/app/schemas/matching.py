@@ -80,7 +80,7 @@ class LocationMatchingResult(BaseModel):
 # =========================================================
 
 class CandidateJobMatchResult(BaseModel):
-    job_id: int
+    job_id: int | None = None
     candidate_id: int
 
     semantic_similarity: float | None = None

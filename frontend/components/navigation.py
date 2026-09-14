@@ -1,7 +1,7 @@
 #Sidebar, Branding, Page selection
 
 import streamlit as st
-
+from pathlib import Path
 
 PAGES = {
     "Workspace": [
@@ -26,6 +26,17 @@ def render_navigation():
         # -------------------------------------------------
         # Application branding
         # -------------------------------------------------
+
+        logo_path = (
+            Path(__file__).resolve().parent.parent
+            / "assets"
+            / "hcl-logo.jpg"
+        )
+
+        st.image(
+            str(logo_path),
+            width=100,
+        )
 
         st.title("✦ AI Resume Screening")
 

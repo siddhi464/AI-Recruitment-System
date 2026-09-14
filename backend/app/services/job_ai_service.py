@@ -189,6 +189,22 @@ JOB DESCRIPTION:
             extracted_data
         )
 
+        # -------------------------------------------------
+        # Normalize skill requirement defaults
+        # -------------------------------------------------
+
+        for skill in extracted_data.get("skills", []):
+            if skill.get("requirement_type") is None:
+                skill["requirement_type"] = "required"
+
+        # -------------------------------------------------
+        # Validate extracted job
+        # -------------------------------------------------
+
+        job_data = JobCreate.model_validate(
+            extracted_data
+        )
+
         return JobCreate.model_validate(
             extracted_data
         )
