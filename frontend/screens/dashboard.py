@@ -341,12 +341,13 @@ def render_dashboard():
             )
 
             if st.button(
-                    "Resume Screening",
-                    key="dashboard_action_resume_screening",
+                    "Upload Job Description",
+                    key="dashboard_action_screening",
                     use_container_width=True,
                 ):
                     st.session_state["active_page"] = "AI Screening"
                     st.rerun()
+
     # =====================================================
     # Responsible AI Notice
     # =====================================================

@@ -6,7 +6,6 @@ from app.models.candidate import Candidate
 from app.repositories.embedding_repository import EmbeddingRepository
 from app.services.embedding_service import EmbeddingService
 from app.services.matching_service import calculate_cosine_similarity
-from app.schemas.matching import CandidateJobMatchResult
 
 
 class CandidateSemanticSearchService:
@@ -15,16 +14,7 @@ class CandidateSemanticSearchService:
     def search_candidates(
         db: Session,
         query: str,
-    ) -> list[CandidateJobMatchResult]:
-        """
-        Perform semantic search across all candidates.
-
-        The query is converted into an embedding and compared
-        against each candidate's stored resume embedding.
-
-        This method does not reject, shortlist, or make hiring
-        decisions. It only calculates semantic similarity.
-        """
+    ) -> list[tuple[Candidate, float]]:
 
         if not query or not query.strip():
             raise ValueError(
@@ -44,7 +34,7 @@ class CandidateSemanticSearchService:
         )
 
         # -------------------------------------------------
-        # Load all candidates
+        # Get all candidates
         # -------------------------------------------------
 
         candidates = list(
@@ -54,10 +44,10 @@ class CandidateSemanticSearchService:
             ).all()
         )
 
-        results: list[CandidateJobMatchResult] = []
+        results: list[tuple[Candidate, float]] = []
 
         # -------------------------------------------------
-        # Compare query against every candidate
+        # Calculate similarity
         # -------------------------------------------------
 
         for candidate in candidates:
@@ -71,7 +61,6 @@ class CandidateSemanticSearchService:
                 )
             )
 
-            # Candidate may not have an embedding yet.
             if not candidate_embedding_record:
                 continue
 
@@ -81,10 +70,9 @@ class CandidateSemanticSearchService:
             )
 
             results.append(
-                CandidateJobMatchResult(
-                    job_id=None,
-                    candidate_id=candidate.id,
-                    semantic_similarity=similarity,
+                (
+                    candidate,
+                    similarity,
                 )
             )
 
@@ -93,11 +81,7 @@ class CandidateSemanticSearchService:
         # -------------------------------------------------
 
         results.sort(
-            key=lambda result: (
-                result.semantic_similarity
-                if result.semantic_similarity is not None
-                else -1.0
-            ),
+            key=lambda item: item[1],
             reverse=True,
         )
 

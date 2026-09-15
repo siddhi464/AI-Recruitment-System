@@ -1,6 +1,11 @@
 import streamlit as st
 
-from services.api import get_jobs, get_job_matches
+from services.api import (
+    get_jobs,
+    screen_candidates,
+    get_resume_profile,
+    get_resume_file,
+)
 from pathlib import Path
 
 # =========================================================
@@ -400,7 +405,516 @@ def _render_match_details(match):
         match.get("location", {})
     )
 
+# =========================================================
+# Candidate Details
+# =========================================================
 
+def _render_candidate_details(resume_id):
+    if st.button("← Back to Screening Results"):
+        st.session_state["view_candidate_resume_id"] = None
+        st.rerun()
+    try:
+        with st.spinner("Loading candidate profile..."):
+            profile = get_resume_profile(resume_id)
+
+    except Exception as exc:
+        st.error(
+            f"Could not load candidate profile: {exc}"
+        )
+        return
+
+    candidate = profile.get("candidate", {})
+    professional = profile.get(
+        "professional_profile"
+    )
+
+    # -----------------------------------------------------
+    # Header
+    # -----------------------------------------------------
+
+    st.title(
+        candidate.get("full_name")
+        or "Candidate Details"
+    )
+
+    st.caption(
+        f"Resume #{profile.get('resume', {}).get('id', resume_id)}"
+    )
+
+    # -----------------------------------------------------
+    # Contact Information
+    # -----------------------------------------------------
+
+    st.subheader("Contact Information")
+
+    col1, col2 = st.columns(2)
+
+    with col1:
+        st.write("**Email**")
+        st.write(
+            candidate.get("email")
+            or "Not available"
+        )
+
+        st.write("**Phone**")
+        st.write(
+            candidate.get("phone")
+            or "Not available"
+        )
+
+        st.write("**Location**")
+        st.write(
+            candidate.get("location")
+            or "Not available"
+        )
+
+    with col2:
+        st.write("**LinkedIn**")
+        if candidate.get("linkedin_url"):
+            st.write(candidate["linkedin_url"])
+        else:
+            st.write("Not available")
+
+        st.write("**GitHub**")
+        if candidate.get("github_url"):
+            st.write(candidate["github_url"])
+        else:
+            st.write("Not available")
+
+        st.write("**Portfolio**")
+        if candidate.get("portfolio_url"):
+            st.write(candidate["portfolio_url"])
+        else:
+            st.write("Not available")
+
+    st.divider()
+
+    # -----------------------------------------------------
+    # Professional Profile
+    # -----------------------------------------------------
+
+    if professional:
+        st.subheader("Professional Profile")
+
+        summary = professional.get(
+            "professional_summary"
+        )
+
+        if summary:
+            st.write(summary)
+
+        col1, col2, col3 = st.columns(3)
+
+        with col1:
+            st.write("**Current Role**")
+            st.write(
+                professional.get("current_job_title")
+                or "Not available"
+            )
+
+        with col2:
+            st.write("**Seniority**")
+            st.write(
+                str(
+                    professional.get(
+                        "seniority_level"
+                    )
+                    or "Not available"
+                ).replace("_", " ").title()
+            )
+
+        with col3:
+            st.write("**Total Experience**")
+
+            years = professional.get(
+                "total_experience_years"
+            )
+
+            if years is not None:
+                st.write(f"{years:g} years")
+            else:
+                st.write("Not available")
+
+        roles = professional.get(
+            "primary_roles",
+            [],
+        )
+
+        if roles:
+            st.write("**Primary Roles**")
+            st.write(" · ".join(roles))
+
+        industries = professional.get(
+            "industries",
+            [],
+        )
+
+        if industries:
+            st.write("**Industries**")
+            st.write(" · ".join(industries))
+
+        domains = professional.get(
+            "domains",
+            [],
+        )
+
+        if domains:
+            st.write("**Domains**")
+            st.write(" · ".join(domains))
+
+        st.divider()
+
+    # -----------------------------------------------------
+    # Work Experience
+    # -----------------------------------------------------
+
+    st.subheader("Work Experience")
+
+    experiences = profile.get(
+        "work_experience",
+        [],
+    )
+
+    if not experiences:
+        st.caption("No work experience available.")
+    else:
+        for experience in experiences:
+            company = experience.get(
+                "company",
+                "Unknown company",
+            )
+
+            job_title = experience.get(
+                "job_title",
+                "Unknown role",
+            )
+
+            st.markdown(
+                f"**{job_title} — {company}**"
+            )
+
+            location = experience.get("location")
+
+            if location:
+                st.caption(location)
+
+            start = experience.get("start_date")
+            end = experience.get("end_date")
+
+            if start or end:
+                st.write(
+                    f"{start or 'Unknown'} — "
+                    f"{'Present' if experience.get('is_current') else end or 'Unknown'}"
+                )
+
+            description = experience.get(
+                "description"
+            )
+
+            if description:
+                st.write(description)
+
+            responsibilities = experience.get(
+                "responsibilities",
+                [],
+            )
+
+            if responsibilities:
+                for item in responsibilities:
+                    st.write(f"• {item}")
+
+            achievements = experience.get(
+                "achievements",
+                [],
+            )
+
+            if achievements:
+                st.write("**Achievements**")
+                for item in achievements:
+                    st.write(f"• {item}")
+
+            st.divider()
+
+    # -----------------------------------------------------
+    # Education
+    # -----------------------------------------------------
+
+    st.subheader("Education")
+
+    education = profile.get(
+        "education",
+        [],
+    )
+
+    if not education:
+        st.caption("No education information available.")
+    else:
+        for item in education:
+            institution = item.get(
+                "institution",
+                "Unknown institution",
+            )
+
+            degree = item.get("degree")
+
+            if degree:
+                st.markdown(
+                    f"**{degree} — {institution}**"
+                )
+            else:
+                st.markdown(
+                    f"**{institution}**"
+                )
+
+            field = item.get("field_of_study")
+
+            if field:
+                st.write(f"Field: {field}")
+
+            start = item.get("start_date")
+            end = item.get("end_date")
+
+            if start or end:
+                st.caption(
+                    f"{start or ''} — {end or ''}"
+                )
+
+            grade = item.get("grade")
+
+            if grade:
+                st.write(f"Grade: {grade}")
+
+            st.divider()
+
+    # -----------------------------------------------------
+    # Projects
+    # -----------------------------------------------------
+
+    st.subheader("Projects")
+
+    projects = profile.get(
+        "projects",
+        [],
+    )
+
+    if not projects:
+        st.caption("No projects available.")
+    else:
+        for project in projects:
+            st.markdown(
+                f"**{project.get('name', 'Unnamed project')}**"
+            )
+
+            description = project.get(
+                "description"
+            )
+
+            if description:
+                st.write(description)
+
+            technologies = project.get(
+                "technologies",
+                [],
+            )
+
+            if technologies:
+                st.write(
+                    "**Technologies:** "
+                    + " · ".join(technologies)
+                )
+
+            skills = project.get(
+                "skills",
+                [],
+            )
+
+            if skills:
+                st.write(
+                    "**Skills:** "
+                    + " · ".join(skills)
+                )
+
+            url = project.get("url")
+
+            if url:
+                st.write(f"Project URL: {url}")
+
+            st.divider()
+
+    # -----------------------------------------------------
+    # Skills
+    # -----------------------------------------------------
+
+    st.subheader("Skills")
+
+    skill_evidence = profile.get(
+        "skill_evidence",
+        [],
+    )
+
+    if not skill_evidence:
+        st.caption("No skill information available.")
+    else:
+        for skill in skill_evidence:
+            name = skill.get(
+                "name",
+                "Unknown skill",
+            )
+
+            details = []
+
+            years = skill.get(
+                "years_of_experience"
+            )
+
+            if years is not None:
+                details.append(
+                    f"{years:g} yrs"
+                )
+
+            proficiency = skill.get(
+                "proficiency"
+            )
+
+            if proficiency:
+                details.append(
+                    f"Proficiency: {proficiency}"
+                )
+
+            if details:
+                st.write(
+                    f"**{name}** — "
+                    + " · ".join(details)
+                )
+            else:
+                st.write(f"**{name}**")
+
+    st.divider()
+
+    # -----------------------------------------------------
+    # Certifications
+    # -----------------------------------------------------
+
+    st.subheader("Certifications")
+
+    certifications = profile.get(
+        "certifications",
+        [],
+    )
+
+    if not certifications:
+        st.caption("No certifications available.")
+    else:
+        for certification in certifications:
+            st.markdown(
+                f"**{certification.get('name', 'Unnamed certification')}**"
+            )
+
+            organization = certification.get(
+                "issuing_organization"
+            )
+
+            if organization:
+                st.write(
+                    f"Issued by: {organization}"
+                )
+
+            issue_date = certification.get(
+                "issue_date"
+            )
+
+            if issue_date:
+                st.caption(
+                    f"Issued: {issue_date}"
+                )
+
+    st.divider()
+
+    # -----------------------------------------------------
+    # Languages
+    # -----------------------------------------------------
+
+    st.subheader("Languages")
+
+    languages = profile.get(
+        "languages",
+        [],
+    )
+
+    if not languages:
+        st.caption("No languages available.")
+    else:
+        for language in languages:
+            name = language.get(
+                "language",
+                "Unknown",
+            )
+
+            proficiency = language.get(
+                "proficiency"
+            )
+
+            if proficiency:
+                st.write(
+                    f"**{name}** — {proficiency}"
+                )
+            else:
+                st.write(f"**{name}**")
+
+    st.divider()
+
+    # -----------------------------------------------------
+    # Resume
+    # -----------------------------------------------------
+
+    st.subheader("Resume")
+
+    resume = profile.get(
+        "resume",
+        {},
+    )
+
+    filename = resume.get(
+        "original_filename",
+        "Resume",
+    )
+
+    file_type = resume.get(
+        "file_type",
+        "",
+    ).lower()
+
+    st.write(f"**{filename}**")
+
+    if st.button(
+        "View Resume",
+        key=f"view_resume_{resume_id}",
+    ):
+        try:
+            with st.spinner("Loading resume..."):
+                response = get_resume_file(
+                    resume_id
+                )
+
+            if file_type == "pdf":
+                st.pdf(response.content)
+
+            else:
+                st.download_button(
+                    label="Open / Download Resume",
+                    data=response.content,
+                    file_name=filename,
+                    mime=(
+                        "application/vnd.openxmlformats-officedocument."
+                        "wordprocessingml.document"
+                    ),
+                    key=f"download_resume_{resume_id}",
+                )
+
+        except Exception as exc:
+            st.error(
+                f"Could not load resume: {exc}"
+            )
 # =========================================================
 # Candidate Card
 # =========================================================
@@ -491,186 +1005,274 @@ def _render_candidate_card(match, index):
     with st.expander("View Match Details"):
         _render_match_details(match)
 
+    resume_id = match.get("resume_id")
+
+    if resume_id:
+        if st.button(
+            "View Candidate",
+            key=f"view_candidate_{resume_id}",
+        ):
+            st.session_state[
+                "view_candidate_resume_id"
+            ] = resume_id
+
+            st.rerun()
+
 
 # =========================================================
 # Main Screen
 # =========================================================
-
 def render_ai_screening():
     load_css()
-
     st.title("AI Screening")
 
     st.caption(
-        "Review AI-assisted candidate matching "
-        "for a selected job."
+        "Screen candidates against an existing job, a new job description, "
+        "or a natural-language recruiter query."
     )
 
     st.info(
-        "AI screening results are advisory only. "
-        "Recruiters should review the underlying "
-        "candidate information before making decisions."
+        "AI-generated screening results are advisory only. "
+        "Recruiters should review candidate profiles and make the final decision."
     )
 
-    # -----------------------------------------------------
-    # Load jobs
-    # -----------------------------------------------------
+    # =========================================================
+    # Screening Source
+    # =========================================================
 
-    try:
+    st.subheader("Screening Source")
+
+    screening_source = st.radio(
+        "Choose how you want to screen candidates",
+        options=[
+            "Existing Job",
+            "Job Description",
+            "Natural Language Search",
+        ],
+        horizontal=True,
+    )
+
+    screening_request = None
+
+    # =========================================================
+    # Existing Job
+    # =========================================================
+
+    if screening_source == "Existing Job":
+
         jobs = get_jobs()
 
-    except Exception as exc:
-        st.error(
-            f"Unable to load jobs: {exc}"
+        if not jobs:
+            st.warning(
+                "No jobs are available yet. Create a job before using "
+                "existing-job screening."
+            )
+            return
+
+        job_options = {
+            _format_job_label(job): job["id"]
+            for job in jobs
+        }
+
+        selected_job_label = st.selectbox(
+            "Select Job",
+            options=list(job_options.keys()),
         )
-        return
 
-    if not jobs:
-        st.warning(
-            "No jobs are available. "
-            "Create a job before running candidate screening."
+        selected_job_id = job_options[selected_job_label]
+
+        candidate_scope_label = st.radio(
+            "Candidate Pool",
+            options=[
+                "All Candidates",
+                "Job Applicants",
+            ],
+            horizontal=True,
         )
-        return
 
-    # -----------------------------------------------------
-    # Job selection
-    # -----------------------------------------------------
+        candidate_scope = (
+            "all_candidates"
+            if candidate_scope_label == "All Candidates"
+            else "job_applicants"
+        )
 
-    job_options = {
-        _format_job_label(job): job
-        for job in jobs
-    }
+        screening_request = {
+            "source_type": "existing_job",
+            "job_id": selected_job_id,
+            "candidate_scope": candidate_scope,
+        }
 
-    selected_label = st.selectbox(
-        "Select job",
-        options=list(job_options.keys()),
-    )
+    # =========================================================
+    # Job Description
+    # =========================================================
 
-    selected_job = job_options[selected_label]
-    selected_job_id = selected_job["id"]
+    elif screening_source == "Job Description":
 
-    # -----------------------------------------------------
-    # Analyze
-    # -----------------------------------------------------
-
-    if st.button(
-        "Analyze Candidates",
-        type="primary",
-    ):
-        with st.spinner(
-            "Analyzing candidates..."
-        ):
-            try:
-                results = get_job_matches(
-                    selected_job_id
-                )
-
-                st.session_state[
-                    "ai_screening_results"
-                ] = results
-
-                st.session_state[
-                    "ai_screening_job_id"
-                ] = selected_job_id
-
-            except Exception as exc:
-                st.error(
-                    f"Unable to analyze candidates: {exc}"
-                )
-
-                return
-
-    # -----------------------------------------------------
-    # Retrieve stored results
-    # -----------------------------------------------------
-
-    results = st.session_state.get(
-        "ai_screening_results"
-    )
-
-    stored_job_id = st.session_state.get(
-        "ai_screening_job_id"
-    )
-
-    # Don't show results from another job
-    # if the recruiter changes the dropdown.
-    if (
-        results is None
-        or stored_job_id != selected_job_id
-    ):
-        st.divider()
+        jd_text = st.text_area(
+            "Job Description",
+            placeholder=(
+                "Paste the job description here...\n\n"
+                "Example:\n"
+                "Enter a job description with the following details:\n"
+                "• Job title/role\n"
+                "• Required and Preferred skills\n"
+                "• Experience Requirements\n"
+                "• Education/Qualification Requirements\n"
+                "• Location if applicable\n\n" 
+                "For shorter queries use Natural Language Search"
+            ),
+            height=250,
+        )
 
         st.caption(
-            "Select a job and click "
-            "**Analyze Candidates** to view matching results."
+            "This job description is used only for this screening session "
+            "and is not stored as a job."
         )
 
-        return
+        if jd_text.strip():
+            screening_request = {
+                "source_type": "text_jd",
+                "jd_text": jd_text.strip(),
+                "candidate_scope": "all_candidates",
+            }
 
-    # -----------------------------------------------------
-    # Results header
-    # -----------------------------------------------------
+    # =========================================================
+    # Natural Language Search
+    # =========================================================
+
+    elif screening_source == "Natural Language Search":
+
+        query_text = st.text_area(
+            "Recruiter Query",
+            placeholder=(
+                "Examples:\n"
+                "• Show candidates with Python and Azure skills\n"
+                "• More than 3 years of experience\n"
+                "• Candidates suitable for a Data Analyst role\n"
+                "• Python developers with more than 3 years of experience"
+            ),
+            height=150,
+        )
+
+        st.caption(
+            "Use natural language to describe the candidate criteria. "
+            "The query is used only for this screening session."
+        )
+
+        if query_text.strip():
+            screening_request = {
+                "source_type": "natural_language_query",
+                "query_text": query_text.strip(),
+                "candidate_scope": "all_candidates",
+            }
+
+    # =========================================================
+    # Run Screening
+    # =========================================================
 
     st.divider()
 
-    st.subheader(
-        results.get(
-            "job_title",
-            "Candidate Analysis",
-        )
+    run_screening = st.button(
+        "Run Screening",
+        type="primary",
+        use_container_width=False,
     )
 
-    total_applicants = results.get(
-        "total_applicants",
-        0,
+    if run_screening:
+
+        if screening_request is None:
+            st.warning(
+                "Please provide the information required for screening."
+            )
+            return
+
+        try:
+            with st.spinner(
+                "Screening candidates... This may take a moment."
+            ):
+                results = screen_candidates(screening_request)
+            st.write("DEBUG SCREENING RESULT")
+            st.json(results)
+
+
+            st.session_state["ai_screening_results"] = results
+            st.session_state["ai_screening_request"] = screening_request
+
+        except Exception as exc:
+            st.error(
+                f"Screening could not be completed: {exc}"
+            )
+            return
+
+    # =========================================================
+    # Display Results
+    # =========================================================
+
+    results = st.session_state.get("ai_screening_results")
+
+    if not results:
+        return
+
+    st.divider()
+
+    st.subheader("Screening Results")
+
+    total_candidates = results.get("total_candidates", 0)
+
+    st.caption(
+        f"{total_candidates} candidate(s) screened."
     )
 
-    matches = results.get(
-        "matches",
-        [],
-    )
-
-    metric_col1, metric_col2 = st.columns(2)
-
-    with metric_col1:
-        st.metric(
-            "Applicants",
-            total_applicants,
-        )
-
-    with metric_col2:
-        st.metric(
-            "Analyzed",
-            len(matches),
-        )
+    matches = results.get("matches", [])
 
     if not matches:
         st.info(
-            "No candidates are currently associated "
-            "with this job."
+            "No candidates matched the screening criteria."
         )
-
         return
 
-    st.divider()
+    # =========================================================
+    # Display Result Count
+    # =========================================================
 
-    st.subheader("Candidate Analysis")
-
-    st.caption(
-        "Select a candidate's details to review "
-        "the full matching analysis."
+    display_option = st.selectbox(
+        "Display Results",
+        options=[
+            "All",
+            "Top 5",
+            "Top 3",
+        ],
+        index=0,
     )
 
-    # -----------------------------------------------------
-    # Candidate cards
-    # -----------------------------------------------------
+    if display_option == "Top 3":
+        visible_matches = matches[:3]
 
-    for index, match in enumerate(matches):
+    elif display_option == "Top 5":
+        visible_matches = matches[:5]
 
-        _render_candidate_card(
-            match,
-            index,
+    else:
+        visible_matches = matches
+
+    st.caption(
+        f"Showing {len(visible_matches)} of {len(matches)} screened candidates."
+    )
+
+    # =========================================================
+    # Candidate Details 
+    # =========================================================
+
+    selected_resume_id = st.session_state.get(
+        "view_candidate_resume_id"
+    )
+
+    if selected_resume_id:
+        _render_candidate_details(
+            selected_resume_id
         )
-
-        if index < len(matches) - 1:
-            st.divider()
+    else:
+        for index, match in enumerate(visible_matches):
+            _render_candidate_card(
+                match,
+                index,
+            )

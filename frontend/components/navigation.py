@@ -9,8 +9,8 @@ PAGES = {
         ("AI Screening", "ai_screening"),
     ],
     "Job Management": [
-        ("Post a Job", "post_job"),
-        ("Jobs", "jobs"),
+        ("Job Description", "post_job"),
+        ("View Jobs", "jobs"),
         ("Upload Resumes", "upload_resumes"),
     ],
 }
@@ -38,7 +38,7 @@ def render_navigation():
             width=100,
         )
 
-        st.title("✦ AI Resume Screening")
+        st.title(" AI Resume Screening")
 
         st.caption("Recruitment Workspace")
 

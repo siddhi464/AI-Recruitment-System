@@ -36,7 +36,8 @@ STRICT RULES:
 
 10. Preserve the recruiter's intended meaning.
 
-11. If a criterion is not present, return null or an empty list.
+11. If a criterion is not present, return null for scalar fields
+    and an empty list [] for list fields such as skills.
 
 12. Use "required": true when the recruiter clearly requires
     a skill.
@@ -170,6 +171,10 @@ RECRUITER QUERY:
             "Gemini returned invalid JSON."
         ) from exc
 
+    # Normalize optional list fields returned as null by Gemini.
+    if extracted_data.get("skills") is None:
+        extracted_data["skills"] = []
+        
     try:
         return CandidateQuery.model_validate(
             extracted_data

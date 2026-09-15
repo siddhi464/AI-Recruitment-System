@@ -12,7 +12,7 @@ from app.schemas.screening import (
     ScreeningResponse,
     ScreeningSourceType,
 )
-
+from math import isnan
 from app.services.job_ai_service import extract_job_data
 from app.services.matching_service import MatchingService
 
@@ -21,7 +21,282 @@ from app.services.natural_language_screening_service import (
 )
 
 class ScreeningService:
+        # =====================================================
+    # Candidate Ranking
+    # =====================================================
 
+    @staticmethod
+    def _rank_matches(
+        matches: list[CandidateScreeningResponse],
+    ) -> list[CandidateScreeningResponse]:
+        """
+        Rank screened candidates using the matching signals.
+
+        Ranking considers:
+        - required skills
+        - preferred skills
+        - experience
+        - education
+        - location
+        - semantic similarity
+
+        The ranking score is internal only and is not exposed
+        as an overall hiring score.
+        """
+
+        def calculate_rank_score(
+            match: CandidateScreeningResponse,
+        ) -> float:
+            weighted_score = 0.0
+            total_weight = 0.0
+
+            # -------------------------------------------------
+            # Required Skills - 40%
+            # -------------------------------------------------
+
+            required_skills = (
+                match.skills.required or []
+            )
+
+            if required_skills:
+                matched_required = sum(
+                    1
+                    for skill in required_skills
+                    if skill.matched
+                )
+
+                required_skill_score = (
+                    matched_required
+                    / len(required_skills)
+                )
+
+                weighted_score += (
+                    required_skill_score * 40
+                )
+
+                total_weight += 40
+
+            # -------------------------------------------------
+            # Preferred Skills - 10%
+            # -------------------------------------------------
+
+            preferred_skills = (
+                match.skills.preferred or []
+            )
+
+            if preferred_skills:
+                matched_preferred = sum(
+                    1
+                    for skill in preferred_skills
+                    if skill.matched
+                )
+
+                preferred_skill_score = (
+                    matched_preferred
+                    / len(preferred_skills)
+                )
+
+                weighted_score += (
+                    preferred_skill_score * 10
+                )
+
+                total_weight += 10
+
+            # -------------------------------------------------
+            # Experience - 20%
+            # -------------------------------------------------
+
+            experience = match.experience
+
+            if (
+                experience.required_minimum_years is not None
+                or experience.required_maximum_years is not None
+            ):
+                if experience.within_required_range is True:
+                    experience_score = 1.0
+
+                elif experience.within_required_range is False:
+                    candidate_years = (
+                        experience.candidate_years
+                    )
+
+                    minimum_years = (
+                        experience.required_minimum_years
+                    )
+
+                    maximum_years = (
+                        experience.required_maximum_years
+                    )
+
+                    # -----------------------------------------
+                    # Candidate below minimum
+                    # -----------------------------------------
+
+                    if (
+                        minimum_years is not None
+                        and candidate_years is not None
+                        and candidate_years < minimum_years
+                    ):
+                        if minimum_years == 0:
+                            experience_score = 0.0
+                        else:
+                            experience_score = min(
+                                candidate_years
+                                / minimum_years,
+                                1.0,
+                            )
+
+                    # -----------------------------------------
+                    # Candidate above maximum
+                    # -----------------------------------------
+
+                    elif (
+                        maximum_years is not None
+                        and candidate_years is not None
+                        and candidate_years > maximum_years
+                    ):
+                        # Being slightly above the requested
+                        # range should not be treated as a
+                        # complete failure.
+                        excess = (
+                            candidate_years
+                            - maximum_years
+                        )
+
+                        experience_score = max(
+                            0.0,
+                            1.0
+                            - (
+                                excess
+                                / max(
+                                    maximum_years,
+                                    1.0,
+                                )
+                            ),
+                        )
+
+                    else:
+                        experience_score = 0.0
+
+                else:
+                    # Unknown experience should neither
+                    # strongly reward nor punish the candidate.
+                    experience_score = 0.5
+
+                weighted_score += (
+                    experience_score * 20
+                )
+
+                total_weight += 20
+
+            # -------------------------------------------------
+            # Education - 10%
+            # -------------------------------------------------
+
+            education = match.education
+
+            if education.requirements:
+                required_education = [
+                    requirement
+                    for requirement
+                    in education.requirements
+                    if getattr(
+                        requirement,
+                        "status",
+                        None,
+                    ) != "UNKNOWN"
+                ]
+
+                if required_education:
+                    matched_education = sum(
+                        1
+                        for requirement
+                        in required_education
+                        if getattr(
+                            requirement,
+                            "status",
+                            None,
+                        ) == "MATCH"
+                    )
+
+                    education_score = (
+                        matched_education
+                        / len(required_education)
+                    )
+
+                    weighted_score += (
+                        education_score * 10
+                    )
+
+                    total_weight += 10
+
+            # -------------------------------------------------
+            # Location - 5%
+            # -------------------------------------------------
+
+            location = match.location
+
+            if location.job_location:
+                if location.status == "MATCH":
+                    location_score = 1.0
+                elif location.status == "UNKNOWN":
+                    location_score = 0.5
+                else:
+                    location_score = 0.0
+
+                weighted_score += (
+                    location_score * 5
+                )
+
+                total_weight += 5
+
+            # -------------------------------------------------
+            # Semantic Similarity - 15%
+            # -------------------------------------------------
+
+            if match.semantic_similarity is not None:
+                similarity = float(
+                    match.semantic_similarity
+                )
+
+                # Convert cosine similarity from
+                # [-1, 1] into [0, 1].
+                semantic_score = (
+                    similarity + 1.0
+                ) / 2.0
+
+                weighted_score += (
+                    semantic_score * 15
+                )
+
+                total_weight += 15
+
+            # -------------------------------------------------
+            # Normalize based on available criteria
+            # -------------------------------------------------
+
+            if total_weight == 0:
+                return 0.0
+
+            return (
+                weighted_score
+                / total_weight
+            )
+
+        # -----------------------------------------------------
+        # Sort highest relevance first.
+        #
+        # Candidate ID is only a deterministic tie-breaker.
+        # -----------------------------------------------------
+
+        return sorted(
+            matches,
+            key=lambda match: (
+                calculate_rank_score(match),
+                match.candidate_id,
+            ),
+            reverse=True,
+        )
     # =====================================================
     # Main Screening Entry Point
     # =====================================================
@@ -229,6 +504,12 @@ class ScreeningService:
                 "Unsupported candidate scope."
             )
 
+        # -------------------------------------------------
+        # Rank candidates before returning results
+        # -------------------------------------------------
+
+        matches = ScreeningService._rank_matches(matches)
+
         return ScreeningResponse(
             source_type=(
                 ScreeningSourceType.EXISTING_JOB
@@ -239,7 +520,6 @@ class ScreeningService:
             total_candidates=len(matches),
             matches=matches,
         )
-
     # =====================================================
     # Existing Job + One Candidate
     # =====================================================
@@ -471,15 +751,21 @@ class ScreeningService:
                 )
             )
 
-        return ScreeningResponse(
-            source_type=(
-                ScreeningSourceType.TEXT_JD
-            ),
-            job_id=None,
-            job_title=job_data.title,
-            candidate_scope=(
-                CandidateScope.ALL_CANDIDATES
-            ),
-            total_candidates=len(matches),
-            matches=matches,
-        )
+            # -------------------------------------------------
+            # Rank candidates before returning results
+            # -------------------------------------------------
+
+            matches = ScreeningService._rank_matches(matches)
+
+            return ScreeningResponse(
+                source_type=(
+                    ScreeningSourceType.TEXT_JD
+                ),
+                job_id=None,
+                job_title=job_data.title,
+                candidate_scope=(
+                    CandidateScope.ALL_CANDIDATES
+                ),
+                total_candidates=len(matches),
+                matches=matches,
+            )

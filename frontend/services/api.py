@@ -232,3 +232,42 @@ def get_job_matches(job_id):
     response.raise_for_status()
 
     return response.json()
+
+# =========================================================
+# Screening APIs
+# =========================================================
+
+def screen_candidates(screening_request):
+    url = f"{API_BASE_URL}/api/v1/screening"
+
+    response = requests.post(
+        url,
+        json=screening_request,
+        timeout=300,
+    )
+
+    if not response.ok:
+        try:
+            error_data = response.json()
+            detail = error_data.get("detail", response.text)
+        except Exception:
+            detail = response.text
+
+        raise Exception(f"Screening failed ({response.status_code}): {detail}")
+
+    return response.json()
+
+# ============================
+# Getting Resume
+# ============================
+def get_resume_file(resume_id):
+    url = f"{API_BASE_URL}/api/v1/resumes/{resume_id}/file"
+
+    response = requests.get(
+        url,
+        timeout=60,
+    )
+
+    response.raise_for_status()
+
+    return response

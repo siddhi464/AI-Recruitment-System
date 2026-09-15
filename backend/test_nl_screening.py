@@ -73,7 +73,8 @@ def run_query(db, query: str):
 
         print(
             f"   Experience: "
-            f"{result.experience.status}"
+            f"{result.experience.status} "
+            f"({result.experience.candidate_years} years)"
         )
 
 

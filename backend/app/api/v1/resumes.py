@@ -1,6 +1,14 @@
 import traceback
-
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+from pathlib import Path
+from fastapi import (
+    APIRouter,
+    Depends,
+    File,
+    Form,
+    HTTPException,
+    UploadFile,
+)
+from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 
 from app.database import get_db
@@ -376,6 +384,61 @@ def get_resume(
 
     return resume
 
+# ============================================================
+# VIEW / DOWNLOAD RESUME FILE
+# ============================================================
+
+@router.get("/{resume_id}/file")
+def get_resume_file(
+    resume_id: int,
+    db: Session = Depends(get_db),
+):
+    resume = db.get(Resume, resume_id)
+
+    if resume is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Resume not found",
+        )
+
+    if not resume.storage_path:
+        raise HTTPException(
+            status_code=404,
+            detail="Resume file is not available",
+        )
+
+    file_path = Path(resume.storage_path)
+
+    if not file_path.exists():
+        raise HTTPException(
+            status_code=404,
+            detail="Resume file could not be found in storage",
+        )
+
+    media_types = {
+        "pdf": "application/pdf",
+        "docx": (
+            "application/vnd.openxmlformats-officedocument."
+            "wordprocessingml.document"
+        ),
+    }
+
+    media_type = media_types.get(
+        resume.file_type.lower()
+    )
+
+    if media_type is None:
+        raise HTTPException(
+            status_code=400,
+            detail="Unsupported resume file type",
+        )
+
+    return FileResponse(
+        path=file_path,
+        media_type=media_type,
+        filename=resume.original_filename,
+        content_disposition_type="inline",
+    )
 
 # ============================================================
 # GET PROCESSED RESUME PROFILE

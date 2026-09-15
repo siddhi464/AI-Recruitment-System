@@ -1105,7 +1105,7 @@ class MatchingService:
         db: Session,
         job_data: JobCreate,
         candidate: Candidate,
-        jd_embedding: list[float],
+        jd_embedding: list[float] | None = None,
     ) -> CandidateJobMatchResult:
         """
         Match one candidate against an in-memory JobCreate.
@@ -1132,7 +1132,7 @@ class MatchingService:
 
         semantic_similarity = None
 
-        if candidate_embedding_record:
+        if candidate_embedding_record and jd_embedding is not None:
             semantic_similarity = (
                 calculate_cosine_similarity(
                     jd_embedding,
