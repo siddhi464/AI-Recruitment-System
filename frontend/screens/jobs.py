@@ -140,7 +140,7 @@ def _render_job_card(job):
                                 job_details = get_job(job_id)
 
                             st.session_state["editing_job"] = job_details
-                            st.session_state["active_page"] = "Post a Job"
+                            st.session_state["active_page"] = "Job Description"
 
                             st.rerun()
 
@@ -479,7 +479,7 @@ def render_jobs():
     # =====================================================
 
     render_page_header(
-        title="Jobs",
+        title="View Jobs",
         description=(
             "View and manage the positions "
             "in your recruitment workspace."
@@ -516,11 +516,11 @@ def render_jobs():
             )
 
             if st.button(
-                "Post a Job",
+                "Job Description",
                 key="jobs_empty_post_job",
                 type="primary",
             ):
-                st.session_state["active_page"] = "Post a Job"
+                st.session_state["active_page"] = "Job Description"
                 st.rerun()
 
         return

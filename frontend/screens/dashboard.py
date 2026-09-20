@@ -114,12 +114,12 @@ def render_dashboard():
     # =====================================================
 
     if st.button(
-        "＋ Post a Job",
+        "＋ Job Description",
         key="dashboard_post_job",
         type="primary",
 
     ):
-        st.session_state["active_page"] = "Post a Job"
+        st.session_state["active_page"] = "Job Description"
         st.rerun()
 
     st.write("")
@@ -258,7 +258,7 @@ def render_dashboard():
                     "Create your first job",
                     key="dashboard_create_first_job",
                 ):
-                    st.session_state["active_page"] = "Post a Job"
+                    st.session_state["active_page"] = "Job Description"
                     st.rerun()
 
     # =====================================================
@@ -276,11 +276,21 @@ def render_dashboard():
 
             st.write(
                 "Resume processing, candidate profiles and "
-                "matching insights will appear here as the "
-                "candidate APIs are connected."
+                "matching insights can be discovered. "
             )
 
-            st.caption("Next module")
+            # st.caption("Next module")
+        
+        with st.container(border=True):
+                    st.subheader("AI Warning")
+        
+                    st.write(
+                        "All AI-generated outputs are advisory only"
+                        "and must be reviewed by a qualified human."
+                        "The system does not make, recommend, or "
+                        "execute automatic decisions."
+                    )
+        
 
     # =====================================================
     # Quick Actions
@@ -299,7 +309,7 @@ def render_dashboard():
 
     with action_columns[0]:
         with st.container(border=True):
-            st.subheader("Post a Job")
+            st.subheader("Job Description")
 
             st.write(
                 "Create a new position manually or "
@@ -311,7 +321,7 @@ def render_dashboard():
                 key="dashboard_action_post_job",
                 use_container_width=True,
             ):
-                st.session_state["active_page"] = "Post a Job"
+                st.session_state["active_page"] = "Job Description"
                 st.rerun()
 
     with action_columns[1]:
@@ -328,7 +338,7 @@ def render_dashboard():
                 key="dashboard_action_jobs",
                 use_container_width=True,
             ):
-                st.session_state["active_page"] = "Jobs"
+                st.session_state["active_page"] = "View Jobs"
                 st.rerun()
 
     with action_columns[2]:

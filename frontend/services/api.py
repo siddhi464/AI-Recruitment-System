@@ -271,3 +271,58 @@ def get_resume_file(resume_id):
     response.raise_for_status()
 
     return response
+
+def get_candidate_profile(candidate_id):
+    url = f"{API_BASE_URL}/api/v1/candidates/{candidate_id}/profile"
+
+    response = requests.get(url, timeout=60)
+    response.raise_for_status()
+
+    return response.json()
+
+
+# ============================
+# Candidate Analysis APIs
+# ============================
+
+def analyze_candidate(
+    candidate_id,
+    resume_id=None,
+    job_id=None,
+    screening_context=None,
+):
+    url = f"{API_BASE_URL}/api/v1/candidates/{candidate_id}/analysis"
+
+    payload = {}
+
+    if resume_id is not None:
+        payload["resume_id"] = resume_id
+
+    if job_id is not None:
+        payload["job_id"] = job_id
+
+    if screening_context is not None:
+        payload["screening_context"] = screening_context
+
+    response = requests.post(
+        url,
+        json=payload,
+        timeout=180,
+    )
+
+    if not response.ok:
+        try:
+            error_data = response.json()
+            detail = error_data.get(
+                "detail",
+                response.text,
+            )
+        except Exception:
+            detail = response.text
+
+        raise Exception(
+            f"Candidate analysis failed "
+            f"({response.status_code}): {detail}"
+        )
+
+    return response.json()

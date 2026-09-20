@@ -1429,7 +1429,7 @@ def _render_edit_flow(editing_job):
 
         st.session_state[
             "active_page"
-        ] = "Jobs"
+        ] = "View Jobs"
 
         st.rerun()
 
@@ -1574,7 +1574,7 @@ def render_post_job():
     # =====================================================
 
     render_page_header(
-        title="Post a Job",
+        title="Job Description",
         description=(
             "Create a new position manually or use AI-assisted "
             "extraction from an existing job description."
@@ -1632,7 +1632,7 @@ def render_post_job():
 
                 st.session_state[
                     "active_page"
-                ] = "Jobs"
+                ] = "View Jobs"
 
                 st.rerun()
 

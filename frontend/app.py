@@ -39,12 +39,12 @@ elif active_page == "AI Screening":
     render_ai_screening()
 
 
-elif active_page == "Post a Job":
+elif active_page == "Job Description":
 
     render_post_job()
 
 
-elif active_page == "Jobs":
+elif active_page == "View Jobs":
 
     render_jobs()
 

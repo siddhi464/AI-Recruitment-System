@@ -755,17 +755,17 @@ class ScreeningService:
             # Rank candidates before returning results
             # -------------------------------------------------
 
-            matches = ScreeningService._rank_matches(matches)
+        matches = ScreeningService._rank_matches(matches)
 
-            return ScreeningResponse(
-                source_type=(
-                    ScreeningSourceType.TEXT_JD
-                ),
-                job_id=None,
-                job_title=job_data.title,
-                candidate_scope=(
-                    CandidateScope.ALL_CANDIDATES
-                ),
-                total_candidates=len(matches),
-                matches=matches,
-            )
+        return ScreeningResponse(
+            source_type=(
+                ScreeningSourceType.TEXT_JD
+            ),
+            job_id=None,
+            job_title=job_data.title,
+            candidate_scope=(
+                CandidateScope.ALL_CANDIDATES
+            ),
+            total_candidates=len(matches),
+            matches=matches,
+        )

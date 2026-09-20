@@ -5,12 +5,16 @@ from services.api import (
     screen_candidates,
     get_resume_profile,
     get_resume_file,
+    get_candidate_profile,
+    analyze_candidate,
 )
 from pathlib import Path
+
 
 # =========================================================
 # Helpers
 # =========================================================
+
 def load_css():
     css_path = (
         Path(__file__).resolve().parent.parent
@@ -25,6 +29,7 @@ def load_css():
         f"<style>{css}</style>",
         unsafe_allow_html=True,
     )
+
 
 def _format_job_label(job):
     title = job.get("title") or "Untitled Job"
@@ -405,22 +410,36 @@ def _render_match_details(match):
         match.get("location", {})
     )
 
+
 # =========================================================
 # Candidate Details
 # =========================================================
 
-def _render_candidate_details(resume_id):
+
+def _render_candidate_details(
+    resume_id=None, 
+    candidate_id=None,
+    screening_request=None, 
+    ):
+
     if st.button("← Back to Screening Results"):
         st.session_state["view_candidate_resume_id"] = None
+        st.session_state["view_candidate_id"] = None
         st.rerun()
+
     try:
-        with st.spinner("Loading candidate profile..."):
+        if resume_id:
             profile = get_resume_profile(resume_id)
 
-    except Exception as exc:
-        st.error(
-            f"Could not load candidate profile: {exc}"
-        )
+        elif candidate_id:
+            profile = get_candidate_profile(candidate_id)
+
+        else:
+            st.error("Candidate information is unavailable.")
+            return
+
+    except Exception as e:
+        st.error(f"Unable to load candidate details: {e}")
         return
 
     candidate = profile.get("candidate", {})
@@ -437,8 +456,16 @@ def _render_candidate_details(resume_id):
         or "Candidate Details"
     )
 
+    resume_data = profile.get("resume")
+
+    profile_resume_id = (
+        resume_data.get("id")
+        if resume_data
+        else None
+    )
+
     st.caption(
-        f"Resume #{profile.get('resume', {}).get('id', resume_id)}"
+        f"Resume #{profile_resume_id or resume_id or 'N/A'}"
     )
 
     # -----------------------------------------------------
@@ -488,6 +515,181 @@ def _render_candidate_details(resume_id):
             st.write("Not available")
 
     st.divider()
+
+    # -----------------------------------------------------
+    # AI Candidate Analysis
+    # -----------------------------------------------------
+
+    st.divider()
+    st.subheader("AI Candidate Analysis")
+
+    st.caption(
+        "AI-generated analysis is advisory only and should be reviewed "
+        "by the recruiter alongside the candidate's resume and profile."
+    )
+
+    analysis_request = None
+
+    if screening_request:
+        source_type = screening_request.get("source_type")
+
+        # -------------------------------------------------
+        # Existing Job
+        # -------------------------------------------------
+
+        if source_type == "existing_job":
+            job_id = screening_request.get("job_id")
+
+            if job_id:
+                analysis_request = {
+                    "job_id": job_id,
+                }
+
+        # -------------------------------------------------
+        # Job Description
+        # -------------------------------------------------
+
+        elif source_type == "text_jd":
+            jd_text = screening_request.get("jd_text")
+
+            if jd_text:
+                analysis_request = {
+                    "screening_context": {
+                        "type": "job_description",
+                        "description": jd_text,
+                    }
+                }
+
+        # -------------------------------------------------
+        # Natural Language Search
+        # -------------------------------------------------
+
+        elif source_type == "natural_language_query":
+            query_text = screening_request.get("query_text")
+
+            if query_text:
+                analysis_request = {
+                    "screening_context": {
+                        "type": "natural_language_query",
+                        "query": query_text,
+                    }
+                }
+
+    if not analysis_request:
+        st.info(
+            "AI analysis context is unavailable for this candidate."
+        )
+    else:
+        try:
+            with st.spinner(
+                "Generating candidate analysis..."
+            ):
+                analysis_response = analyze_candidate(
+                    candidate_id=candidate.get("id"),
+                    resume_id=profile_resume_id,
+                    **analysis_request,
+                )
+
+            analysis = analysis_response.get(
+                "analysis",
+                {},
+            )
+
+            # ---------------------------------------------
+            # Summary
+            # ---------------------------------------------
+
+            summary_data = analysis.get(
+                "summary",
+                {},
+            )
+
+            summary_text = summary_data.get(
+                "summary"
+            )
+
+            if summary_text:
+                st.markdown("#### Candidate Summary")
+                st.write(summary_text)
+
+            # ---------------------------------------------
+            # Why This Candidate
+            # ---------------------------------------------
+
+            why_candidate = analysis.get(
+                "why_candidate",
+                [],
+            )
+
+            if why_candidate:
+                st.markdown("#### Why This Candidate")
+
+                for reason in why_candidate:
+                    st.write(f"• {reason}")
+
+            # ---------------------------------------------
+            # Match Analysis
+            # ---------------------------------------------
+
+            match_analysis = analysis.get(
+                "match_analysis",
+                {},
+            )
+
+            strengths = match_analysis.get(
+                "strengths",
+                [],
+            )
+
+            skill_gaps = match_analysis.get(
+                "skill_gaps",
+                [],
+            )
+
+            experience_analysis = match_analysis.get(
+                "experience_analysis"
+            )
+
+            if strengths:
+                st.markdown("#### Relevant Strengths")
+
+                for strength in strengths:
+                    st.write(f"✓ {strength}")
+
+            if skill_gaps:
+                st.markdown("#### Skill Gaps / Missing Evidence")
+
+                for gap in skill_gaps:
+                    st.write(f"• {gap}")
+
+            if experience_analysis:
+                st.markdown("#### Experience Analysis")
+                st.write(experience_analysis)
+
+            # ---------------------------------------------
+            # Interview Questions
+            # ---------------------------------------------
+
+            interview_questions = analysis.get(
+                "interview_questions",
+                [],
+            )
+
+            if interview_questions:
+                st.markdown("#### Suggested Interview Questions")
+
+                for index, question in enumerate(
+                    interview_questions,
+                    start=1,
+                ):
+                    st.write(
+                        f"{index}. {question}"
+                    )
+
+        except Exception as exc:
+            st.error(
+                f"Could not generate candidate analysis: {exc}"
+            )
 
     # -----------------------------------------------------
     # Professional Profile
@@ -870,9 +1072,14 @@ def _render_candidate_details(resume_id):
     st.subheader("Resume")
 
     resume = profile.get(
-        "resume",
-        {},
+        "resume"
     )
+
+    if not resume:
+        st.info(
+            "No completed resume is available for this candidate."
+        )
+        return
 
     filename = resume.get(
         "original_filename",
@@ -884,22 +1091,34 @@ def _render_candidate_details(resume_id):
         "",
     ).lower()
 
+    # IMPORTANT:
+    # Always use the resume ID returned by the profile.
+    # For All Candidates screening, the original
+    # screening result may have resume_id=None.
+    profile_resume_id = resume.get("id")
+
     st.write(f"**{filename}**")
+
+    if not profile_resume_id:
+        st.warning(
+            "Resume information is available, but the resume ID is missing."
+        )
+        return
 
     if st.button(
         "View Resume",
-        key=f"view_resume_{resume_id}",
+        key=f"view_resume_{profile_resume_id}",
     ):
         try:
             with st.spinner("Loading resume..."):
                 response = get_resume_file(
-                    resume_id
+                    profile_resume_id
                 )
 
             if file_type == "pdf":
                 st.pdf(response.content)
 
-            else:
+            elif file_type == "docx":
                 st.download_button(
                     label="Open / Download Resume",
                     data=response.content,
@@ -908,13 +1127,20 @@ def _render_candidate_details(resume_id):
                         "application/vnd.openxmlformats-officedocument."
                         "wordprocessingml.document"
                     ),
-                    key=f"download_resume_{resume_id}",
+                    key=f"download_resume_{profile_resume_id}",
+                )
+
+            else:
+                st.warning(
+                    "This resume file type cannot be displayed."
                 )
 
         except Exception as exc:
             st.error(
                 f"Could not load resume: {exc}"
             )
+
+
 # =========================================================
 # Candidate Card
 # =========================================================
@@ -1006,22 +1232,22 @@ def _render_candidate_card(match, index):
         _render_match_details(match)
 
     resume_id = match.get("resume_id")
+    candidate_id = match.get("candidate_id")
 
-    if resume_id:
+    if resume_id or candidate_id:
         if st.button(
             "View Candidate",
-            key=f"view_candidate_{resume_id}",
+            key=f"view_candidate_{candidate_id}_{resume_id}_{index}",
         ):
-            st.session_state[
-                "view_candidate_resume_id"
-            ] = resume_id
-
+            st.session_state["view_candidate_resume_id"] = resume_id
+            st.session_state["view_candidate_id"] = candidate_id
             st.rerun()
 
 
 # =========================================================
 # Main Screen
 # =========================================================
+
 def render_ai_screening():
     load_css()
     st.title("AI Screening")
@@ -1118,7 +1344,7 @@ def render_ai_screening():
                 "• Required and Preferred skills\n"
                 "• Experience Requirements\n"
                 "• Education/Qualification Requirements\n"
-                "• Location if applicable\n\n" 
+                "• Location if applicable\n\n"
                 "For shorter queries use Natural Language Search"
             ),
             height=250,
@@ -1191,9 +1417,6 @@ def render_ai_screening():
                 "Screening candidates... This may take a moment."
             ):
                 results = screen_candidates(screening_request)
-            st.write("DEBUG SCREENING RESULT")
-            st.json(results)
-
 
             st.session_state["ai_screening_results"] = results
             st.session_state["ai_screening_request"] = screening_request
@@ -1259,20 +1482,24 @@ def render_ai_screening():
     )
 
     # =========================================================
-    # Candidate Details 
+    # Candidate Details
     # =========================================================
 
     selected_resume_id = st.session_state.get(
         "view_candidate_resume_id"
     )
 
-    if selected_resume_id:
+    selected_candidate_id = st.session_state.get(
+        "view_candidate_id"
+    )
+
+    if selected_resume_id or selected_candidate_id:
         _render_candidate_details(
-            selected_resume_id
+            resume_id=selected_resume_id,
+            candidate_id=selected_candidate_id,
+            screening_request=st.session_state.get("ai_screening_request"),
         )
+
     else:
         for index, match in enumerate(visible_matches):
-            _render_candidate_card(
-                match,
-                index,
-            )
+            _render_candidate_card(match, index)
