@@ -11,6 +11,8 @@ from app.schemas.resume import (
     ProfessionalProfile,
     Skills,
     ResumeMetadata,
+    WorkExperience,
+
 )
 
 from app.services.consistency.ai import (
@@ -18,6 +20,51 @@ from app.services.consistency.ai import (
     _build_analysis_payload,
     run_ai_consistency_checks,
 )
+
+def make_clean_david_profile() -> ResumeProfile:
+    """
+    Realistic clean resume profile based on David Miller's resume.
+    The employment timeline is internally consistent.
+    """
+
+    profile = make_profile()
+
+    profile.professional_profile.total_experience_years = 12
+    profile.professional_profile.current_job_title = (
+        "Staff Software Engineer"
+    )
+    profile.professional_profile.professional_summary = (
+        "Staff Software Engineer with 12 years of experience."
+    )
+
+    profile.work_experience = [
+        {
+            "company_name": "CloudScale Solutions",
+            "job_title": "Staff Software Engineer",
+            "start_date": "2021",
+            "end_date": None,
+            "date_precision": "year",
+            "is_current": True,
+        },
+        {
+            "company_name": "Apex Financial Technologies",
+            "job_title": "Senior Backend Engineer",
+            "start_date": "2017",
+            "end_date": "2021",
+            "date_precision": "year",
+            "is_current": False,
+        },
+        {
+            "company_name": "Vanguard Web Systems",
+            "job_title": "Software Engineer",
+            "start_date": "2014",
+            "end_date": "2017",
+            "date_precision": "year",
+            "is_current": False,
+        },
+    ]
+
+    return profile
 
 
 def make_profile() -> ResumeProfile:
@@ -62,6 +109,87 @@ def make_profile() -> ResumeProfile:
         ),
     )
 
+def make_clean_david_profile() -> ResumeProfile:
+    """
+    Realistic clean resume profile based on David Miller's resume.
+    The employment timeline is internally consistent.
+    """
+
+    profile = make_profile()
+
+    profile.professional_profile.total_experience_years = 12
+    profile.professional_profile.current_job_title = (
+        "Staff Software Engineer"
+    )
+    profile.professional_profile.professional_summary = (
+        "Staff Software Engineer with 12 years of experience."
+    )
+
+    profile.work_experience = [
+        WorkExperience(
+            company="CloudScale Solutions",
+            job_title="Staff Software Engineer",
+            start_date="2021",
+            end_date=None,
+            date_precision="year",
+            is_current=True,
+        ),
+        WorkExperience(
+            company="Apex Financial Technologies",
+            job_title="Senior Backend Engineer",
+            start_date="2017",
+            end_date="2021",
+            date_precision="year",
+            is_current=False,
+        ),
+        WorkExperience(
+            company="Vanguard Web Systems",
+            job_title="Software Engineer",
+            start_date="2014",
+            end_date="2017",
+            date_precision="year",
+            is_current=False,
+        ),
+    ]
+
+    return profile
+
+def make_inconsistent_experience_profile() -> ResumeProfile:
+    """
+    Synthetic profile where the claimed total experience
+    is substantially higher than what the employment history supports.
+    """
+
+    profile = make_profile()
+
+    profile.professional_profile.total_experience_years = 12
+    profile.professional_profile.current_job_title = (
+        "Senior Software Engineer"
+    )
+    profile.professional_profile.professional_summary = (
+        "Senior Software Engineer with 12 years of experience."
+    )
+
+    profile.work_experience = [
+        WorkExperience(
+            company="TechCorp",
+            job_title="Senior Software Engineer",
+            start_date="2022",
+            end_date=None,
+            date_precision="year",
+            is_current=True,
+        ),
+        WorkExperience(
+            company="WebWorks",
+            job_title="Software Engineer",
+            start_date="2020",
+            end_date="2022",
+            date_precision="year",
+            is_current=False,
+        ),
+    ]
+
+    return profile
 
 # ============================================================
 # _parse_ai_response
@@ -295,3 +423,78 @@ def test_run_ai_consistency_checks_with_no_flags(monkeypatch):
     results = run_ai_consistency_checks(profile)
 
     assert results == []
+
+def test_clean_profile_produces_no_ai_flags(monkeypatch):
+    profile = make_clean_david_profile()
+
+    def fake_generate_content(*args, **kwargs):
+        return SimpleNamespace(
+            text=json.dumps(
+                {
+                    "flags": []
+                }
+            )
+        )
+
+    monkeypatch.setattr(
+        "app.services.consistency.ai.ai_service.generate_content",
+        fake_generate_content,
+    )
+
+    results = run_ai_consistency_checks(profile)
+
+    assert results == []
+
+def test_inconsistent_experience_profile_produces_relevant_flag(
+    monkeypatch,
+):
+    profile = make_inconsistent_experience_profile()
+
+    def fake_generate_content(*args, **kwargs):
+        return SimpleNamespace(
+            text=json.dumps(
+                {
+                    "flags": [
+                        {
+                            "flag_type": "unsupported_experience_claim",
+                            "severity": "warning",
+                            "title": "Experience claim needs review",
+                            "description": (
+                                "The claimed total experience is "
+                                "not fully supported by the listed "
+                                "employment history."
+                            ),
+                            "evidence": [
+                                {
+                                    "source": "professional_profile",
+                                    "detail": "12 years claimed",
+                                },
+                                {
+                                    "source": "work_experience",
+                                    "detail": (
+                                        "Listed employment history "
+                                        "does not support the claim."
+                                    ),
+                                },
+                            ],
+                        }
+                    ]
+                }
+            )
+        )
+
+    monkeypatch.setattr(
+        "app.services.consistency.ai.ai_service.generate_content",
+        fake_generate_content,
+    )
+
+    results = run_ai_consistency_checks(profile)
+
+    assert len(results) == 1
+
+    assert (
+        results[0].flag_type
+        == "unsupported_experience_claim"
+    )
+
+    assert results[0].severity == "warning"
