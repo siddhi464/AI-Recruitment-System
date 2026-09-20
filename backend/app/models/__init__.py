@@ -16,3 +16,4 @@ from app.models.job_document import JobDocument
 from app.models.job_application import JobApplication
 from app.models.embedding import Embedding
 from app.models.resume_batch import ResumeBatch
+from app.models.resume_flag import ResumeFlag

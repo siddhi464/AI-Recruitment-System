@@ -9,8 +9,23 @@ from sqlalchemy import pool
 
 from alembic import context
 from app.models.base import Base
-from app.models import (candidate, resume, professional_profile, work_experience, education, project, certification, language, skill, skill_evidence, job, job_application, embedding, resume_batch)
-
+from app.models import (
+    candidate,
+    resume,
+    professional_profile,
+    work_experience,
+    education,
+    project,
+    certification,
+    language,
+    skill,
+    skill_evidence,
+    job,
+    job_application,
+    embedding,
+    resume_batch,
+    resume_flag,
+)
 from sqlalchemy import engine_from_config
 from sqlalchemy import pool
 from sqlalchemy.engine import URL

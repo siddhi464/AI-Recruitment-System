@@ -13,6 +13,7 @@ if TYPE_CHECKING:
     from app.models.candidate import Candidate
     from app.models.job_application import JobApplication
     from app.models.resume_batch import ResumeBatch
+    from app.models.resume_flag import ResumeFlag
 
 class ExtractionStatus(str, Enum):
     UPLOADED = "uploaded"
@@ -102,4 +103,9 @@ class Resume(Base):
 
     job_applications: Mapped[list["JobApplication"]] = relationship(
     back_populates="resume",
+    )
+
+    resume_flags: Mapped[list["ResumeFlag"]] = relationship(
+        back_populates="resume",
+        cascade="all, delete-orphan",
     )

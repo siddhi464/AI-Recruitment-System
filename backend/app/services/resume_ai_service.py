@@ -33,6 +33,18 @@ STRICT RULES:
 16. Arrays must always be arrays, even when empty.
 17. For unknown enum values, use the value "unknown".
 18. Return ONLY valid JSON.
+19. For work experience and education dates:
+    - Preserve dates exactly as supported by the resume.
+    - If only a year is provided, return "YYYY" and set date_precision to "year".
+    - If a month and year are provided, return "YYYY-MM" and set date_precision to "month".
+    - If a complete date is explicitly provided, return "YYYY-MM-DD" and set date_precision to "month".
+    - If the resume uses "Present", "Current", "Ongoing", "Till Date",
+      or equivalent wording for an ongoing role, set is_current to true
+      and set end_date to null.
+    - Never infer a missing month or day.
+    - Never invent dates that are not explicitly supported by the resume.
+    - If the date cannot be reliably determined, use null and set
+      date_precision to "unknown".
 
 EXACT OUTPUT STRUCTURE:
 
