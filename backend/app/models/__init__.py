@@ -19,3 +19,4 @@ from app.models.resume_batch import ResumeBatch
 from app.models.resume_flag import ResumeFlag
 from app.models.user import User
 from app.models.registration_invite import RegistrationInvite
+from app.models.candidate_external_identity import CandidateExternalIdentity

@@ -1,6 +1,23 @@
 from pydantic import BaseModel, Field, field_validator
 
 
+def normalize_hcl_email(value: str) -> str:
+    value = value.strip().lower()
+
+    if value.count("@") != 1 or any(char.isspace() for char in value):
+        raise ValueError("Enter a valid email address")
+
+    local_part, domain = value.rsplit("@", 1)
+
+    if not local_part or "." not in domain:
+        raise ValueError("Enter a valid email address")
+
+    if domain != "hcltech.com":
+        raise ValueError("Use your @hcltech.com email address")
+
+    return value
+
+
 class LoginRequest(BaseModel):
     email: str
     password: str
@@ -13,11 +30,8 @@ class RegisterRequest(BaseModel):
 
     @field_validator("email")
     @classmethod
-    def normalize_email(cls, value: str) -> str:
-        value = value.strip().lower()
-        if "@" not in value or "." not in value.rsplit("@", 1)[-1]:
-            raise ValueError("Enter a valid email address")
-        return value
+    def validate_email(cls, value: str) -> str:
+        return normalize_hcl_email(value)
 
 
 class TokenResponse(BaseModel):
@@ -40,11 +54,8 @@ class InviteRequest(BaseModel):
 
     @field_validator("email")
     @classmethod
-    def normalize_email(cls, value: str) -> str:
-        value = value.strip().lower()
-        if "@" not in value or "." not in value.rsplit("@", 1)[-1]:
-            raise ValueError("Enter a valid email address")
-        return value
+    def validate_email(cls, value: str) -> str:
+        return normalize_hcl_email(value)
 
 
 class InviteResponse(BaseModel):

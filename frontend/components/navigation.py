@@ -70,6 +70,20 @@ def render_navigation():
 
         st.divider()
 
+        user = st.session_state.get("authenticated_user", {})
+
+        if user:
+            st.caption(f"Signed in as {user.get('email', 'Recruiter')}")
+
+        if st.button("Sign out", use_container_width=True):
+            st.session_state["auth_mode"] = "login"
+            st.session_state.pop("access_token", None)
+            st.session_state.pop("authenticated_user", None)
+            st.session_state["active_page"] = "Dashboard"
+            st.rerun()
+
+        st.divider()
+
         # -------------------------------------------------
         # Workspace information
         # -------------------------------------------------

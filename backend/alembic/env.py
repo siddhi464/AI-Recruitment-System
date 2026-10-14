@@ -26,6 +26,8 @@ from app.models import (
     resume_batch,
     resume_flag,
     user,
+    candidate_external_identity,
+
 )
 from sqlalchemy import engine_from_config
 from sqlalchemy import pool
