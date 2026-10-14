@@ -25,6 +25,7 @@ from app.models import (
     embedding,
     resume_batch,
     resume_flag,
+    user,
 )
 from sqlalchemy import engine_from_config
 from sqlalchemy import pool

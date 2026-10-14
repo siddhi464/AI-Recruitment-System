@@ -15,11 +15,13 @@ from app.schemas.job_application import (
     JobApplicationResponse,
     JobApplicationStatusUpdate,
 )
-
+from fastapi import Depends
+from app.dependencies.auth import get_current_user
 
 router = APIRouter(
     prefix="/jobs",
     tags=["Job Applications"],
+    dependencies=[Depends(get_current_user)],
 )
 
 

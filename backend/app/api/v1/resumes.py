@@ -26,21 +26,23 @@ from app.models.certification import Certification
 from app.models.language import Language
 from app.models.skill_evidence import SkillEvidence
 from app.models.skill import Skill
-
+from app.models.resume_flag import ResumeFlag, ResumeFlagStatus
 from app.schemas.resume import (
     ResumeDetailResponse,
     ResumeUploadResponse,
     ResumeBatchUploadResponse,
     ResumeBatchItemResponse,
 )
-
+from app.schemas.resume_flag import ResumeFlagStatusUpdate
 from app.services.resume_service import save_resume
 from app.services.resume_processing import process_resume
-
+from fastapi import Depends
+from app.dependencies.auth import get_current_user
 
 router = APIRouter(
     prefix="/resumes",
     tags=["Resumes"],
+    dependencies=[Depends(get_current_user)],
 )
 
 
@@ -383,6 +385,96 @@ def get_resume(
         )
 
     return resume
+
+
+# ============================================================
+# GET RESUME CONSISTENCY FLAGS
+# ============================================================
+
+@router.get("/{resume_id}/flags")
+def get_resume_flags(
+    resume_id: int,
+    db: Session = Depends(get_db),
+):
+    resume = db.get(Resume, resume_id)
+
+    if resume is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Resume not found",
+        )
+
+    flags = (
+        db.query(ResumeFlag)
+        .filter(ResumeFlag.resume_id == resume_id)
+        .order_by(ResumeFlag.created_at.desc())
+        .all()
+    )
+
+    return {
+        "resume_id": resume_id,
+        "flags": [
+            {
+                "id": flag.id,
+                "flag_type": flag.flag_type.value,
+                "severity": flag.severity.value,
+                "title": flag.title,
+                "description": flag.description,
+                "evidence": flag.evidence,
+                "source": flag.source.value,
+                "status": flag.status.value,
+                "created_at": flag.created_at,
+                "updated_at": flag.updated_at,
+            }
+            for flag in flags
+        ],
+    }
+
+# ============================================================
+# UPDATE RESUME CONSISTENCY FLAG STATUS
+# ============================================================
+
+@router.patch("/flags/{flag_id}")
+def update_resume_flag_status(
+    flag_id: int,
+    payload: ResumeFlagStatusUpdate,
+    db: Session = Depends(get_db),
+):
+    flag = db.get(ResumeFlag, flag_id)
+
+    if flag is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Resume flag not found",
+        )
+
+    if payload.status not in {
+        ResumeFlagStatus.REVIEWED,
+        ResumeFlagStatus.DISMISSED,
+    }:
+        raise HTTPException(
+            status_code=400,
+            detail="Flag status can only be updated to reviewed or dismissed",
+        )
+
+    flag.status = payload.status
+
+    db.commit()
+    db.refresh(flag)
+
+    return {
+        "id": flag.id,
+        "resume_id": flag.resume_id,
+        "flag_type": flag.flag_type.value,
+        "severity": flag.severity.value,
+        "title": flag.title,
+        "description": flag.description,
+        "evidence": flag.evidence,
+        "source": flag.source.value,
+        "status": flag.status.value,
+        "created_at": flag.created_at,
+        "updated_at": flag.updated_at,
+    }
 
 # ============================================================
 # VIEW / DOWNLOAD RESUME FILE

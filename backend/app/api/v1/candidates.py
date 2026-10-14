@@ -11,11 +11,13 @@ from app.schemas.candidate_analysis import (
     CandidateAnalysisResponse,
 )
 from app.services.candidate_analysis_service import CandidateAnalysisService
-
+from fastapi import Depends
+from app.dependencies.auth import get_current_user
 
 router = APIRouter(
     prefix="/candidates",
     tags=["Candidates"],
+    dependencies=[Depends(get_current_user)],
 )
 
 

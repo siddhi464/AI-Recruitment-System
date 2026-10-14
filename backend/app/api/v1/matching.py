@@ -12,11 +12,13 @@ from app.schemas.matching import (
 )
 
 from app.services.matching_service import MatchingService
-
+from fastapi import Depends
+from app.dependencies.auth import get_current_user
 
 router = APIRouter(
     prefix="/jobs",
     tags=["Matching"],
+    dependencies=[Depends(get_current_user)],
 )
 
 

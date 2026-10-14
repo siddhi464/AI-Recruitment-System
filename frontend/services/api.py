@@ -326,3 +326,19 @@ def analyze_candidate(
         )
 
     return response.json()
+
+def get_resume_flags(resume_id):
+    response = requests.get(
+        f"{API_BASE_URL}/api/v1/resumes/{resume_id}/flags"
+    )
+    response.raise_for_status()
+    return response.json()
+
+
+def update_resume_flag_status(flag_id, status):
+    response = requests.patch(
+        f"{API_BASE_URL}/api/v1/resumes/flags/{flag_id}",
+        json={"status": status},
+    )
+    response.raise_for_status()
+    return response.json()

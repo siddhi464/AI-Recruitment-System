@@ -1,7 +1,8 @@
 from datetime import datetime, timezone
 
 from sqlalchemy.orm import Session
-
+from app.services.consistency.service import run_consistency_checks
+from app.services.consistency.service import run_consistency_checks
 from app.services.ai_service import AIServiceError
 from app.services.candidate_service import resolve_candidate
 from app.models.job_application import (
@@ -17,6 +18,7 @@ from app.services.resume_ai_service import (
     extract_resume_profile,
 )
 from app.services.resume_persistence import persist_resume_profile
+from app.services.consistency.service import run_consistency_checks
 
 
 def process_resume(
@@ -95,6 +97,28 @@ def process_resume(
             profile=profile,
             candidate=candidate,
         )
+
+        # ---------------------------------------------------------
+        # Resume consistency checks
+        # ---------------------------------------------------------
+        # Run after the structured profile has been persisted so
+        # both deterministic and AI-assisted checks operate on the
+        # final normalized ResumeProfile.
+        #
+        # Consistency flags are advisory only. A failure in the
+        # consistency checker should not cause an otherwise valid
+        # resume extraction to fail.
+        try:
+            run_consistency_checks(
+                db=db,
+                resume=resume,
+                profile=profile,
+            )
+        except Exception:
+            # Do not fail resume processing because the consistency
+            # checker itself failed.
+            print(f"CONSISTENCY CHECK FAILED: {type(exc).__name__}: {exc}")
+            pass
 
         # Generate the candidate embedding only after the complete
         # structured candidate profile has been persisted.

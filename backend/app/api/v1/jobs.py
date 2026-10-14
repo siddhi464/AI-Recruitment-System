@@ -39,10 +39,13 @@ from app.models.job_education import JobEducation
 from app.models.job_document import JobDocument
 from app.models.job_requirement import JobRequirement
 from app.models.job_skill import JobSkill
+from fastapi import Depends
+from app.dependencies.auth import get_current_user
 
 router = APIRouter(
     prefix="/jobs",
     tags=["Jobs"],
+    dependencies=[Depends(get_current_user)],
 )
 
 

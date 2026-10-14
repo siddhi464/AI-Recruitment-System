@@ -7,7 +7,11 @@ from services.api import (
     get_resume_file,
     get_candidate_profile,
     analyze_candidate,
+    get_resume_flags,
+    update_resume_flag_status,
 )
+
+
 from pathlib import Path
 
 
@@ -60,6 +64,112 @@ def _status_icon(value):
         return "✕"
 
     return "—"
+
+def render_resume_consistency(resume_id):
+    st.subheader("Resume Consistency Issues Found!")
+
+    try:
+        result = get_resume_flags(resume_id)
+        flags = result.get("flags", [])
+
+    except Exception as exc:
+        st.error(f"Unable to load resume consistency checks: {exc}")
+        return
+
+    if not flags:
+        st.success("No consistency flags found for this resume.")
+        return
+
+    open_flags = [
+        flag
+        for flag in flags
+        if flag["status"] == "open"
+    ]
+
+    reviewed_flags = [
+        flag
+        for flag in flags
+        if flag["status"] == "reviewed"
+    ]
+
+    dismissed_flags = [
+        flag
+        for flag in flags
+        if flag["status"] == "dismissed"
+    ]
+
+    st.caption(
+        f"{len(open_flags)} open · "
+        f"{len(reviewed_flags)} reviewed · "
+        f"{len(dismissed_flags)} dismissed"
+    )
+
+    for flag in flags:
+        status = flag["status"]
+        severity = flag["severity"]
+
+        if status == "open":
+            status_label = "Open"
+        elif status == "reviewed":
+            status_label = "Reviewed"
+        else:
+            status_label = "Dismissed"
+
+        with st.container(border=True):
+            col1, col2 = st.columns([4, 1])
+
+            with col1:
+                st.markdown(f"**{flag['title']}**")
+
+                st.caption(
+                    f"{severity.upper()} · "
+                    f"{flag['source'].replace('_', ' ').title()} · "
+                    f"{status_label}"
+                )
+
+                st.write(flag["description"])
+
+            with col2:
+                st.write("")
+
+                if status == "open":
+                    if st.button(
+                        "Review",
+                        key=f"review_flag_{flag['id']}",
+                        use_container_width=True,
+                    ):
+                        try:
+                            update_resume_flag_status(
+                                flag["id"],
+                                "reviewed",
+                            )
+                            st.rerun()
+                        except Exception as exc:
+                            st.error(
+                                f"Unable to update flag: {exc}"
+                            )
+
+                    if st.button(
+                        "Dismiss",
+                        key=f"dismiss_flag_{flag['id']}",
+                        use_container_width=True,
+                    ):
+                        try:
+                            update_resume_flag_status(
+                                flag["id"],
+                                "dismissed",
+                            )
+                            st.rerun()
+                        except Exception as exc:
+                            st.error(
+                                f"Unable to update flag: {exc}"
+                            )
+
+            evidence = flag.get("evidence")
+
+            if evidence:
+                with st.expander("View evidence"):
+                    st.json(evidence)
 
 
 def _render_skill_summary(skills):
@@ -515,6 +625,9 @@ def _render_candidate_details(
             st.write("Not available")
 
     st.divider()
+    st.subheader("Alert!")
+    if profile_resume_id:
+        render_resume_consistency(profile_resume_id)
 
     # -----------------------------------------------------
     # AI Candidate Analysis
@@ -1503,3 +1616,6 @@ def render_ai_screening():
     else:
         for index, match in enumerate(visible_matches):
             _render_candidate_card(match, index)
+
+
+    

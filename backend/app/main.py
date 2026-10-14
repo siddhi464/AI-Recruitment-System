@@ -8,6 +8,7 @@ from app.api.v1.resumes import router as resumes_router
 from app.api.v1.jobs import router as jobs_router
 from app.api.v1.job_applications import router as job_applications_router
 from app.api.v1.matching import router as matching_router
+from app.api.v1.auth import router as auth_router
 
 app = FastAPI(title="AI Recruitment System")
 
@@ -72,6 +73,11 @@ app.include_router(
 
 app.include_router(
     screening_router,
+    prefix="/api/v1",
+)
+
+app.include_router(
+    auth_router,
     prefix="/api/v1",
 )
 

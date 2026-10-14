@@ -5,10 +5,13 @@ from app.database import get_db
 from app.schemas.screening import ScreeningRequest, ScreeningResponse
 from app.services.screening_service import ScreeningService
 
+from fastapi import Depends
+from app.dependencies.auth import get_current_user
 
 router = APIRouter(
     prefix="/screening",
     tags=["Screening"],
+    dependencies=[Depends(get_current_user)],
 )
 
 
