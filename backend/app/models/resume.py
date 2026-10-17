@@ -1,7 +1,7 @@
 from datetime import datetime
 from enum import Enum
 
-from sqlalchemy import DateTime, Enum as SQLEnum, ForeignKey, Integer, String
+from sqlalchemy import DateTime, Enum as SQLEnum, ForeignKey, Integer, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy import Text
 from app.models.base import Base
@@ -25,6 +25,15 @@ class ExtractionStatus(str, Enum):
 class Resume(Base):
     __tablename__ = "resumes"
 
+    __table_args__ = (
+        UniqueConstraint(
+            "source_system",
+            "source_external_id",
+            "source_content_sha256",
+            name="uq_resume_source_employee_content",
+        ),
+    )
+
     id: Mapped[int] = mapped_column(primary_key=True)
 
     source_document_id: Mapped[UUID] = mapped_column(
@@ -38,6 +47,21 @@ class Resume(Base):
         ForeignKey("candidates.id"),
         nullable=True,
         index=True,
+    )
+
+    source_system: Mapped[str | None] = mapped_column(
+        String(100),
+        nullable=True,
+    )
+
+    source_external_id: Mapped[str | None] = mapped_column(
+        String(255),
+        nullable=True,
+    )
+
+    source_content_sha256: Mapped[str | None] = mapped_column(
+        String(64),
+        nullable=True,
     )
 
     batch_id: Mapped[int | None] = mapped_column(

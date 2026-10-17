@@ -15,7 +15,7 @@ from app.models.base import Base
 from app.models.registration_invite import RegistrationInvite
 from app.models.user import User
 from app.services.auth_service import hash_invitation_code, hash_password
-
+from app.models.candidate_external_identity import CandidateExternalIdentity
 
 TEST_ENV_PATH = Path(__file__).resolve().parents[1] / ".env.test"
 TEST_DATABASE_URL = (
@@ -44,6 +44,7 @@ TEST_TABLES = [
     User.__table__,
     RegistrationInvite.__table__,
     Candidate.__table__,
+    CandidateExternalIdentity.__table__,
 ]
 TEST_JWT_SECRET = "test-only-jwt-secret-never-use-outside-tests-123"
 

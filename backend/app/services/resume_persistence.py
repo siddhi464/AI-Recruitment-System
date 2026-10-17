@@ -12,11 +12,43 @@ from app.models.work_experience import WorkExperience
 
 from app.schemas.resume import ResumeProfile
 
+def _apply_resume_identity(
+    candidate: Candidate,
+    identity,
+    *,
+    preserve_core_identity: bool,
+) -> None:
+    if not preserve_core_identity:
+        candidate.full_name = identity.full_name
+        candidate.email = (
+            identity.email.strip().lower()
+            if identity.email
+            else None
+        )
+        candidate.phone = identity.phone
+        candidate.location = getattr(identity, "location", None)
+
+    candidate.linkedin_url = (
+        str(identity.linkedin_url)
+        if identity.linkedin_url
+        else None
+    )
+    candidate.github_url = (
+        str(identity.github_url)
+        if identity.github_url
+        else None
+    )
+    candidate.portfolio_url = (
+        str(identity.portfolio_url)
+        if identity.portfolio_url
+        else None
+    )
 
 def persist_resume_profile(
     db: Session,
     profile: ResumeProfile,
     candidate: Candidate,
+    preserve_candidate_identity: bool = False,
 ) -> Candidate:
     """
     Persist a validated ResumeProfile into the relational database.
@@ -28,27 +60,23 @@ def persist_resume_profile(
     # ---------------------------------------------------------
     # 1. Candidate / identity
     # ---------------------------------------------------------
-
-    candidate.full_name = profile.identity.full_name
-    candidate.email = (
-        profile.identity.email.strip().lower()
-        if profile.identity.email
-        else None
+    _apply_resume_identity(
+        candidate,
+        profile.identity,
+        preserve_core_identity=preserve_candidate_identity,
     )
-    candidate.phone = profile.identity.phone
-    # candidate.location = profile.identity.location
-    print("Identity type:", type(profile.identity))
-    print("Identity fields:", profile.identity.model_fields)
-    print("Identity data:", profile.identity.model_dump())
+    db.flush()
 
-    print("========== IDENTITY DEBUG ==========")
-    print("Identity class:", type(profile.identity))
-    print("Identity module:", type(profile.identity).__module__)
-    print("Identity fields:", profile.identity.model_fields.keys())
-    print("Identity data:", profile.identity.model_dump())
-    print("====================================")
+    if not preserve_candidate_identity:
+        candidate.full_name = profile.identity.full_name
+        candidate.email = (
+            profile.identity.email.strip().lower()
+            if profile.identity.email
+            else None
+        )
+        candidate.phone = profile.identity.phone
+        candidate.location = getattr(profile.identity, "location", None)
 
-    candidate.location = getattr(profile.identity, "location", None)
     candidate.linkedin_url = (
         str(profile.identity.linkedin_url)
         if profile.identity.linkedin_url
@@ -318,5 +346,4 @@ def persist_resume_profile(
     db.refresh(candidate)
 
     return candidate
-
 

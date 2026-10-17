@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 from app.services.consistency.service import run_consistency_checks
 from app.services.consistency.service import run_consistency_checks
 from app.services.ai_service import AIServiceError
-from app.services.candidate_service import resolve_candidate
+from app.services.candidate_service import resolve_resume_candidate
 from app.models.job_application import (
     JobApplication,
     JobApplicationStatus,
@@ -61,10 +61,11 @@ def process_resume(
                 "The candidate cannot be identified automatically."
             )
 
-        candidate = resolve_candidate(
+        candidate, preserve_candidate_identity = resolve_resume_candidate(
             db=db,
+            candidate_id=resume.candidate_id,
             full_name=profile.identity.full_name,
-            email=email,
+            email=profile.identity.email,
         )
 
         resume.candidate_id = candidate.id
@@ -96,6 +97,7 @@ def process_resume(
             db=db,
             profile=profile,
             candidate=candidate,
+            preserve_candidate_identity=preserve_candidate_identity,
         )
 
         # ---------------------------------------------------------

@@ -50,3 +50,39 @@ def resolve_candidate(
     db.flush()
 
     return candidate
+
+
+def resolve_resume_candidate(
+    db: Session,
+    candidate_id: int | None,
+    full_name: str,
+    email: str | None,
+) -> tuple[Candidate, bool]:
+    """
+    Return the pre-associated candidate when candidate_id is set.
+    Otherwise, use the existing email-based resolution for uploaded resumes.
+
+    The boolean indicates whether candidate identity fields should be
+    preserved from the existing candidate record.
+    """
+    if candidate_id is not None:
+        candidate = db.get(Candidate, candidate_id)
+
+        if candidate is None:
+            raise ValueError(
+                "The resume's associated candidate could not be found."
+            )
+
+        return candidate, True
+
+    if not email:
+        raise ValueError(
+            "No email address could be extracted from the resume. "
+            "The candidate cannot be identified automatically."
+        )
+
+    return resolve_candidate(
+        db=db,
+        full_name=full_name,
+        email=email,
+    ), False
